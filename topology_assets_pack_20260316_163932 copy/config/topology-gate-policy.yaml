@@ -1,0 +1,16 @@
+version: "1.1.0"
+decision_thresholds:
+  pass_lt: 0.3
+  warn_lt: 0.8
+exit_codes:
+  pass: 0
+  warn: 1
+  block: 2
+severity_overrides:
+  default: "by-threshold"
+  on_new_high_severity_block: true
+governance:
+  suppression_requires_owner: true
+  suppression_requires_reason: true
+  suppression_requires_expiry: true
+  suppression_requires_ticket: true

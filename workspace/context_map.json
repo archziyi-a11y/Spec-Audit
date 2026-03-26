@@ -1,0 +1,132 @@
+{
+  "project": "specaudit-agent-qual-pov",
+  "version": "0.1.1",
+  "description": "代理商资质自动化审核：ETL + Reasoning + OpenClaw Skill。当前 contract_docs 为相对《计划书》全量平台标准的 POV 子集（执照单路径可跑通 + 材料包/规则命名空间已铺轨）；完整多文档 schema 与规则实现见 features 阶段性条目与 decisions_log D-POV-003。",
+  "requirements_refs": {
+    "plan_book": "docs/计划书.md"
+  },
+  "architecture_refs": {
+    "module_io_boundaries": "contract_docs/module_boundaries.yaml",
+    "pipeline": "contract_docs/qualification-pipeline.yaml",
+    "rule_catalog": "contract_docs/rule_catalog.yaml"
+  },
+  "modules": [
+    {
+      "module_id": "etl",
+      "scope": [
+        "资质文件接入",
+        "材料包级多文件解析",
+        "图像/文档到结构化字段",
+        "VLM 调用与解析校验"
+      ],
+      "owned_paths": [
+        "src/specaudit/etl/**",
+        "tests/etl/**"
+      ],
+      "interaction_points": [
+        "reasoning",
+        "web"
+      ],
+      "depends_on": [],
+      "contract_refs": [
+        "contract_docs/qualification_submission.schema.json",
+        "contract_docs/qualification_bundle.schema.json",
+        "contract_docs/extraction_record.schema.json",
+        "contract_docs/business_license_schema.json",
+        "contract_docs/error_envelope.schema.json",
+        "contract_docs/error_codes.yaml",
+        "contract_docs/rule_catalog.yaml",
+        "contract_docs/qualification-pipeline.yaml"
+      ]
+    },
+    {
+      "module_id": "reasoning",
+      "scope": [
+        "硬缺失与规则审核",
+        "rule_catalog 驱动 rule_id",
+        "Prompt/策略封装（无状态）",
+        "audit_result 生成"
+      ],
+      "owned_paths": [
+        "src/specaudit/reasoning/**",
+        "tests/reasoning/**"
+      ],
+      "interaction_points": [
+        "etl",
+        "openclaw_skill",
+        "web"
+      ],
+      "depends_on": [
+        "etl"
+      ],
+      "contract_refs": [
+        "contract_docs/audit_result_schema.json",
+        "contract_docs/reasoning_input.schema.json",
+        "contract_docs/qualification_bundle.schema.json",
+        "contract_docs/optional_context_schema.json",
+        "contract_docs/error_envelope.schema.json",
+        "contract_docs/error_codes.yaml",
+        "contract_docs/rule_catalog.yaml",
+        "contract_docs/qualification-pipeline.yaml"
+      ]
+    },
+    {
+      "module_id": "web",
+      "scope": [
+        "HTTP API（FastAPI）：POST /v1/audit/qualifications",
+        "材料包 zip 解压与 qualification_submission 构建",
+        "编排 ETL + Reasoning（POV 小工具）；CORS；与 docs/api 对齐"
+      ],
+      "owned_paths": [
+        "src/specaudit/web/**",
+        "tests/web/**"
+      ],
+      "interaction_points": [
+        "etl",
+        "reasoning"
+      ],
+      "depends_on": [
+        "etl",
+        "reasoning"
+      ],
+      "contract_refs": [
+        "contract_docs/qualification_submission.schema.json",
+        "contract_docs/qualification_bundle.schema.json",
+        "contract_docs/reasoning_input.schema.json",
+        "contract_docs/error_envelope.schema.json",
+        "contract_docs/error_codes.yaml",
+        "contract_docs/openclaw_skill_surface.yaml",
+        "contract_docs/qualification-pipeline.yaml"
+      ]
+    },
+    {
+      "module_id": "openclaw_skill",
+      "scope": [
+        "统一入口 audit_agent_qualifications",
+        "构建 qualification_submission（材料包）",
+        "OpenClaw Skill 打包与配置",
+        "企业微信侧对接（随 OpenClaw 能力演进）"
+      ],
+      "owned_paths": [
+        "src/specaudit/openclaw_skill/**",
+        "tests/openclaw_skill/**"
+      ],
+      "interaction_points": [
+        "etl",
+        "reasoning"
+      ],
+      "depends_on": [
+        "etl",
+        "reasoning"
+      ],
+      "contract_refs": [
+        "contract_docs/openclaw_skill_surface.yaml",
+        "contract_docs/qualification_submission.schema.json",
+        "contract_docs/error_envelope.schema.json",
+        "contract_docs/error_codes.yaml",
+        "contract_docs/audit_result_schema.json",
+        "contract_docs/qualification-pipeline.yaml"
+      ]
+    }
+  ]
+}

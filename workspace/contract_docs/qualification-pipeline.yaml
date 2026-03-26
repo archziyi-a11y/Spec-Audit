@@ -1,0 +1,67 @@
+# 端到端数据契约：ETL -> Reasoning -> OpenClaw Skill（POV）
+version: "0.1.2"
+
+# 契约文件索引
+contracts:
+  business_license: business_license_schema.json
+  audit_result: audit_result_schema.json
+  error_envelope: error_envelope.schema.json
+  error_codes: error_codes.yaml
+  optional_context: optional_context_schema.json
+  reasoning_input: reasoning_input.schema.json
+  qualification_submission: qualification_submission.schema.json
+  qualification_bundle: qualification_bundle.schema.json
+  extraction_record: extraction_record.schema.json
+  rule_catalog: rule_catalog.yaml
+  skill_surface: openclaw_skill_surface.yaml
+  module_boundaries: module_boundaries.yaml
+
+pipeline:
+  - stage: etl
+    module_id: etl
+    inputs:
+      - name: qualification_submission
+        schema: qualification_submission.schema.json
+        description: 材料包级输入（推荐）；单文件 POV 可由编排层合成仅含一条 files 的 submission
+      - name: qualification_documents
+        description: 兼容叙述：等价于 submission.files 的扁平视图
+    outputs:
+      - name: qualification_bundle
+        schema: qualification_bundle.schema.json
+        description: 主路径：per-file document_type + structured；与 submission.files 按 file_id 对齐
+      - name: structured_license
+        schema: business_license_schema.json
+        description: 遗留单执照路径；新集成应优先使用 qualification_bundle
+      - name: etl_error
+        schema: error_envelope.schema.json
+        description: 失败路径：可解析错误；全量失败或编排失败均可映射为此分支
+        when: "抽取失败、submission 不合法或宿主无法解析 payload"
+
+  - stage: reasoning
+    module_id: reasoning
+    inputs:
+      - name: reasoning_input
+        schema: reasoning_input.schema.json
+        description: >-
+          成功分支优先 qualification_bundle；兼容 structured_license；失败分支 etl_error。
+          optional_context 见 optional_context_schema.json（含 audit_as_of_date）。
+    outputs:
+      - name: audit_result
+        schema: audit_result_schema.json
+
+  - stage: openclaw_skill
+    module_id: openclaw_skill
+    inputs:
+      - surface: openclaw_skill_surface.yaml
+    outputs:
+      - name: audit_result
+        schema: audit_result_schema.json
+        description: 与 reasoning 输出一致，可包装 OpenClaw 约定信封（在 surface 中定义）
+      - name: skill_error
+        schema: error_envelope.schema.json
+        description: 审核链路之前的前置错误（请求不合法、payload 不可解析等），与 audit_result 互斥
+
+error_policy:
+  etl_failure: "不得伪造字段；返回 error_envelope，并由 Reasoning 将 etl_error 分支映射为 audit_result"
+  reasoning_failure: "verdict=needs_manual_review 并附 summary_for_operator"
+  skill_request_failure: "返回 skill_error（error_envelope），不得与 audit_result 同时作为成功响应主体"

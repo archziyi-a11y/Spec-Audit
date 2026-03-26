@@ -1,0 +1,33 @@
+{
+  "version": "1.0.0",
+  "run_id": "e8ed9858-4e2d-448a-8bbd-5baad8b9a985",
+  "timestamp": "2026-03-26T06:30:18.941567+00:00",
+  "gate_decision": "pass",
+  "policy_version": "1.1.0",
+  "decision_reason": "no actionable violations exceed thresholds",
+  "severity": 0.0,
+  "policy": {
+    "version": "1.1.0",
+    "thresholds": {
+      "pass_lt": 0.3,
+      "warn_lt": 0.8
+    }
+  },
+  "stats": {
+    "total_nodes": 3,
+    "total_edges": 2,
+    "max_depth": 1,
+    "is_dag": true
+  },
+  "violations": [],
+  "governance": {
+    "new_count": 0,
+    "known_count": 0,
+    "suppressed_count": 0,
+    "warnings": []
+  },
+  "artifacts": {
+    "json": "h:\\SpecAudit\\reports\\topology-gate-result.json",
+    "sarif": "h:\\SpecAudit\\reports\\topology-gate.sarif"
+  }
+}

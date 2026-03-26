@@ -1,0 +1,35 @@
+{
+  "version": "1.0.0",
+  "updated_at": "2026-03-26T06:30:18.941664+00:00",
+  "summary": {
+    "runs": 3,
+    "block_rate": 0.0,
+    "false_positive_return_rate": 0.0
+  },
+  "snapshots": [
+    {
+      "timestamp": "2026-03-26T06:06:56.467337+00:00",
+      "run_id": "3f38c6b7-9fa4-490d-9b70-19f1e6fe3329",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-26T06:27:48.671919+00:00",
+      "run_id": "61eaacfd-8952-425b-a16c-0054d49ecc1c",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-26T06:30:18.941664+00:00",
+      "run_id": "e8ed9858-4e2d-448a-8bbd-5baad8b9a985",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    }
+  ]
+}

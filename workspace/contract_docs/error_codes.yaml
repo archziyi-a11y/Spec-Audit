@@ -1,0 +1,46 @@
+# 错误码注册表（草案）— 与 error_envelope.schema.json 对齐；新增码先改本文件再实现
+version: "0.1.0"
+project: specaudit-agent-qual-pov
+
+conventions:
+  - "code 使用 SCREAMING_SNAKE_CASE，跨版本保持语义稳定；breaking 改名须 decisions_log + 主版本策略（见 tech_stack）"
+  - "message 面向人读，不作为分支逻辑唯一依据"
+  - "details 键名小写蛇形，避免嵌套过深"
+
+codes:
+  - code: ETL_EXTRACT_FAILED
+    owner_module: etl
+    http_hint: 422
+    meaning: "解析/抽取失败（VLM 拒绝、版式不匹配等）"
+  - code: ETL_UNSUPPORTED_MEDIA
+    owner_module: etl
+    http_hint: 415
+    meaning: "不支持的 kind 或媒体类型"
+  - code: ETL_PAYLOAD_UNREADABLE
+    owner_module: etl
+    http_hint: 400
+    meaning: "payload_ref 无法解析为有效图像/PDF 页"
+  - code: ETL_VLM_TIMEOUT
+    owner_module: etl
+    http_hint: 504
+    meaning: "模型侧超时或限流（可重试）"
+  - code: RSN_INVALID_INPUT
+    owner_module: reasoning
+    http_hint: 400
+    meaning: "reasoning_input 与 schema 不一致或互斥字段同时出现"
+  - code: RSN_RULE_ENGINE_ERROR
+    owner_module: reasoning
+    http_hint: 500
+    meaning: "规则引擎内部异常（应映射为 needs_manual_review 时改用业务字段而非本码对外暴露）"
+  - code: SKL_INVALID_REQUEST
+    owner_module: openclaw_skill
+    http_hint: 400
+    meaning: "Skill 请求未满足 openclaw_skill_surface.yaml"
+  - code: SKL_INTERNAL
+    owner_module: openclaw_skill
+    http_hint: 500
+    meaning: "编排层非业务错误（应优先通过 skill_error 返回 error_envelope）"
+  - code: SKL_WEDRIVE_STUB_UNRESOLVED
+    owner_module: openclaw_skill
+    http_hint: 422
+    meaning: "材料包内仅有 .WeDrive 等外链占位，宿主无法解析为可读字节（见 docs/计划书.md §3.1）"

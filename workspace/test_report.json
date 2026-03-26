@@ -1,0 +1,30 @@
+{
+  "suite_name": "specaudit-agent-qual-pov",
+  "generated_at": "2026-03-25T18:20:00+08:00",
+  "phase": "alignment_phase2",
+  "contract_baseline_id": "CONTRACT_BASELINE_POV_2026-03-25",
+  "pass_count": 4,
+  "fail_count": 0,
+  "failure_details": [],
+  "quality_gates": {
+    "unit_tests": "pass",
+    "integration_tests": "pending",
+    "lint": "pass",
+    "typecheck": "pass",
+    "contract_sync": "baseline_frozen_d_pov_007",
+    "topology_gate": {
+      "status": "pending",
+      "gate_decision": "pending",
+      "policy_version": "",
+      "decision_reason": "",
+      "artifacts": {
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    }
+  },
+  "risk_notes": [
+    "占位测试仅验证包导入；阶段三需替换为业务用例"
+  ]
+}

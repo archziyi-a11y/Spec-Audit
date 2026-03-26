@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReasoningStageInput",
+  "description": "Reasoning 入参：主路径为 qualification_bundle（材料包 ETL 聚合）+ optional_context；兼容遗留单执照 structured_license；失败分支为 etl_error。rule_id 与《计划书》锚点见 rule_catalog.yaml。不设 $id，便于以 contract_docs 目录为基解析相对 $ref。",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["qualification_bundle"],
+      "properties": {
+        "qualification_bundle": {
+          "$ref": "qualification_bundle.schema.json"
+        },
+        "optional_context": {
+          "$ref": "optional_context_schema.json"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["structured_license"],
+      "properties": {
+        "structured_license": {
+          "$ref": "business_license_schema.json"
+        },
+        "optional_context": {
+          "$ref": "optional_context_schema.json"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["etl_error"],
+      "properties": {
+        "etl_error": {
+          "$ref": "error_envelope.schema.json"
+        },
+        "optional_context": {
+          "$ref": "optional_context_schema.json"
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

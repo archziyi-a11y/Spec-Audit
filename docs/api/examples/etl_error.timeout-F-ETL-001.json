@@ -1,0 +1,8 @@
+{
+  "code": "ETL_VLM_TIMEOUT",
+  "message": "VLM 超时或限流",
+  "details": {
+    "retryable": true,
+    "detail": "upstream slow"
+  }
+}

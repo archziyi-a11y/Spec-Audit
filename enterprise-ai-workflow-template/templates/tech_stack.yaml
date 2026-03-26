@@ -1,0 +1,27 @@
+runtime:
+  language: "typescript"
+  version: ">=5.0"
+  package_manager: "pnpm"
+  node: ">=20"
+
+dependencies:
+  core:
+    - "express"
+    - "zod"
+  testing:
+    - "vitest"
+  quality:
+    - "eslint"
+    - "typescript"
+
+coding_standards:
+  naming: "camelCase for vars/functions, PascalCase for types/classes"
+  api:
+    error_format: "code/message/details"
+    versioning: "v1 in path"
+  testing:
+    min_changed_scope_coverage: 0.8
+    required_for_merge:
+      - "unit-tests"
+      - "lint"
+      - "typecheck"

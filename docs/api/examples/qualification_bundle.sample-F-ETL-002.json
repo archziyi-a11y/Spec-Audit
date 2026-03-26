@@ -1,0 +1,24 @@
+{
+  "submission_id": "550e8400-e29b-41d4-a716-446655440000",
+  "extractions": [
+    {
+      "file_id": "lic-1",
+      "document_type": "business_license",
+      "structured": {
+        "document_type": "business_license",
+        "unified_social_credit_code": "91110000MA0123456X",
+        "legal_name": "示例有限公司",
+        "extraction_confidence": 0.92
+      }
+    },
+    {
+      "file_id": "id-1",
+      "document_type": "id_card",
+      "structured": {
+        "extraction_confidence": 0.0,
+        "stub": true,
+        "pov_note": "POV placeholder; specialized schema not implemented."
+      }
+    }
+  ]
+}

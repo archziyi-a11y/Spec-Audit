@@ -1,0 +1,111 @@
+# 模块 I/O 边界 — 与 qualification-pipeline.yaml 对齐
+version: "0.1.2"
+project: specaudit-agent-qual-pov
+
+isolation_rules:
+  - "仅通过契约化类型跨模块传递数据；禁止在模块间共享可变单例或隐式全局状态。"
+  - "依赖方向：openclaw_skill → reasoning → etl；etl 不得 import reasoning / openclaw_skill。"
+  - "跨模块字段或语义变更：先更新 contract_docs 与契约测试，再改实现，并记 decisions_log.md。"
+
+modules:
+  - module_id: etl
+    isolatable: true
+    owned_paths:
+      - src/specaudit/etl/**
+      - tests/etl/**
+    responsibility: 资质材料包接入、按文件 VLM/OCR 解析与校验，产出 qualification_bundle（per-file document_type + structured）；单执照 POV 为子集。
+    inputs:
+      - name: qualification_submission
+        kind: contract_json
+        schema: qualification_submission.schema.json
+        description: 推荐主输入；files[].payload_ref 由宿主解析为字节流。
+        consumers_internal: [etl]
+    outputs:
+      - name: qualification_bundle
+        kind: contract_json
+        schema: qualification_bundle.schema.json
+        description: 与 submission 对齐的抽取聚合；document_type 枚举见 extraction_record / rule_catalog。
+        consumers: [reasoning, openclaw_skill]
+      - name: structured_license
+        kind: contract_json
+        schema: business_license_schema.json
+        description: 遗留：单文件执照成功路径；新实现应写入 bundle 中对应 extraction。
+        consumers: [reasoning]
+    errors_crossing_boundary:
+      - "可解析的结构化错误（code/message/details 与 tech_stack 约定一致），不得静默填假字段。"
+      - "pipeline error_policy.etl_failure：由下游 Reasoning 映射为 audit_result。"
+    must_not:
+      - "实现审核规则或 verdict 逻辑。"
+      - "依赖 OpenClaw / 企业微信 SDK（留在 openclaw_skill）。"
+
+  - module_id: reasoning
+    isolatable: true
+    owned_paths:
+      - src/specaudit/reasoning/**
+      - tests/reasoning/**
+    responsibility: 基于 qualification_bundle（或遗留 structured_license）与 optional_context 执行规则，生成 audit_result；rule_id 对齐 rule_catalog.yaml。
+    inputs:
+      - name: reasoning_input
+        kind: contract_json
+        schema: reasoning_input.schema.json
+        description: >-
+          主路径 qualification_bundle + optional_context；兼容 structured_license；失败 etl_error。
+        producer: openclaw_skill_or_etl_orchestration
+    outputs:
+      - name: audit_result
+        kind: contract_json
+        schema: audit_result_schema.json
+        description: 无状态转换结果；audit_id / checked_at 等由本模块或调用方按 schema 填充策略在契约中锁定。
+        consumers: [openclaw_skill]
+    errors_crossing_boundary:
+      - "pipeline error_policy.reasoning_failure：verdict=needs_manual_review 并附 summary_for_operator（见 audit_result_schema）。"
+    must_not:
+      - "调用 VLM 或执行重文档解析（属 etl）。"
+      - "直接解析 OpenClaw request 信封（属 openclaw_skill）。"
+
+  - module_id: openclaw_skill
+    isolatable: true
+    owned_paths:
+      - src/specaudit/openclaw_skill/**
+      - tests/openclaw_skill/**
+    responsibility: 对外 Skill 表面、构建 qualification_submission、编排 ETL 与 Reasoning、处理 .WeDrive 等外链不可解析为 skill_error。
+    inputs:
+      - name: skill_request
+        kind: public_surface
+        schema_ref: openclaw_skill_surface.yaml#entry.request
+        producer: host_openclaw
+    outputs:
+      - name: skill_response
+        kind: public_surface
+        schema_ref: openclaw_skill_surface.yaml#entry.response
+        description: "audit_result 为主体；debug 仅非生产或显式开关。"
+        consumer: host_openclaw
+    internal_orchestration:
+      - step: build_submission
+        maps_to_input: qualification_submission
+      - step: submission_to_etl
+        maps_to_input: qualification_submission
+      - step: bundle_to_reasoning
+        maps_to_input: qualification_bundle
+      - step: legacy_license_to_reasoning
+        maps_to_input: structured_license
+      - step: attach_audit_result_to_response
+        maps_to_output: audit_result
+    errors_crossing_boundary:
+      - "编排层将 etl/reasoning 错误转换为 surface 约定响应，不泄漏内部栈（除非 debug）。"
+    must_not:
+      - "在 Skill 包内复制 ETL 解析规则或 Reasoning 规则集（复用库调用除外，且不得绕过契约类型）。"
+
+cross_module_interfaces:
+  - from: etl
+    to: reasoning
+    payload: qualification_bundle | structured_license | etl_error
+    contract: reasoning_input.schema.json
+  - from: reasoning
+    to: openclaw_skill
+    payload: audit_result
+    contract: audit_result_schema.json
+  - from: host
+    to: openclaw_skill
+    payload: skill_request
+    contract: openclaw_skill_surface.yaml

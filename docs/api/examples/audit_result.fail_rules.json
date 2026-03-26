@@ -1,0 +1,15 @@
+{
+  "audit_result": {
+    "audit_id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12",
+    "verdict": "fail",
+    "checked_at": "2026-03-25T12:00:00Z",
+    "rule_violations": [
+      {
+        "rule_id": "PLAN-3.2.1-3.1",
+        "message": "示例：四流合一未满足",
+        "severity": "error"
+      }
+    ],
+    "summary_for_operator": "示例：存在规则违规，详见 rule_violations。"
+  }
+}

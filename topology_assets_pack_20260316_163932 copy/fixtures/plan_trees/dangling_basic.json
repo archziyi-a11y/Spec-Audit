@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "version": "1.0.0",
+    "current_iteration": 1,
+    "max_iterations": 5,
+    "convergence_threshold": 0.9,
+    "objective": "fixture dangling",
+    "status": "active"
+  },
+  "structure": [
+    {
+      "id": "ROOT",
+      "name": "root",
+      "status": "active",
+      "granularity_level": 0,
+      "dependencies": [],
+      "subtasks": [
+        {
+          "id": "A",
+          "name": "task-a",
+          "status": "pending",
+          "granularity_level": 1,
+          "dependencies": [
+            "ROOT"
+          ],
+          "subtasks": []
+        },
+        {
+          "id": "B",
+          "name": "task-b",
+          "status": "pending",
+          "granularity_level": 1,
+          "dependencies": [
+            "NOT_EXISTS"
+          ],
+          "subtasks": []
+        }
+      ]
+    }
+  ]
+}

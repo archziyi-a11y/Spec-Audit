@@ -1,0 +1,48 @@
+# OpenClaw Skill 对外表面（POV）
+skill:
+  name: audit_agent_qualifications
+  version: "0.1.1"
+  description: 代理商资质自动化审核入口；内部组合 ETL + Reasoning
+
+entry:
+  function: audit_agent_qualifications
+  request:
+    type: object
+    required: [documents]
+    properties:
+      documents:
+        type: array
+        description: 待审核资质引用列表（URL、base64 或 OpenClaw 媒体句柄 — POV 选一种并固化）
+        items:
+          type: object
+          required: [kind, payload_ref]
+          properties:
+            kind:
+              type: string
+              enum: [image, pdf_page]
+            payload_ref:
+              type: string
+              description: 由宿主环境解析的实际负载引用
+      locale:
+        type: string
+        default: "zh-CN"
+  response:
+    type: object
+    description: >-
+      audit_result 与 skill_error 互斥：完成审核链路时必填 audit_result；
+      请求不合法或宿主前置失败时必填 skill_error（结构见 error_envelope.schema.json，码表见 error_codes.yaml）。
+    properties:
+      audit_result:
+        description: 符合 audit_result_schema.json 的对象
+      skill_error:
+        description: 与 error_envelope.schema.json 一致；典型码 SKL_INVALID_REQUEST、SKL_INTERNAL、ETL_PAYLOAD_UNREADABLE
+      debug:
+        type: object
+        description: 仅非生产或显式 debug 标志下返回
+        additionalProperties: true
+    validation:
+      exactly_one_of: [audit_result, skill_error]
+
+notes:
+  - "与 OpenClaw / 企业微信 的实际调用约定对齐后，在本文件递增 version 并记 decisions_log"
+  - "业务审核结论（含 needs_manual_review）走 audit_result；仅编排/请求级失败走 skill_error"

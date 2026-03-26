@@ -1,0 +1,6 @@
+{
+  "audit_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+  "verdict": "pass",
+  "checked_at": "2026-03-25T12:00:00+00:00",
+  "summary_for_operator": "营业执照关键字段齐全且在有效期内（POV 单执照规则）。"
+}

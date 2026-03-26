@@ -1,0 +1,86 @@
+# rule_id 命名空间与《计划书》锚点 — 供 audit_result.rule_violations.rule_id / hard_missing.code 引用
+# 约定：业务规则优先使用 PLAN-*；实现内部非业务码可用 RSN-*（须登记在 error_codes.yaml 或本表）
+version: "0.1.0"
+normative_docs:
+  - "docs/计划书.md"
+
+# §3.2 总述维度（高层聚合，便于与旧口径并存）
+rules_summary:
+  - rule_id: PLAN-3.2-G1
+    plan_ref: "§3.2-1"
+    title: "身份证信息审核（法人/实控人/负责人有效期）"
+  - rule_id: PLAN-3.2-G2
+    plan_ref: "§3.2-2"
+    title: "营业执照有效期"
+  - rule_id: PLAN-3.2-G3
+    plan_ref: "§3.2-3"
+    title: "租赁合同（承租人、有效期）"
+  - rule_id: PLAN-3.2-G4
+    plan_ref: "§3.2-4"
+    title: "产权证明（归属、有效期）"
+  - rule_id: PLAN-3.2-G5
+    plan_ref: "§3.2-5"
+    title: "财务报表（份数、主体一致、时间窗）"
+
+# §3.2.1 平台审核标准参考表（细粒度，推荐 Reasoning 主用）
+rules_platform:
+  - rule_id: PLAN-3.2.1-1.1
+    plan_ref: "§3.2.1 一、1.1"
+    title: "法人、实控人身份证正反面彩照（同人一套即可）"
+  - rule_id: PLAN-3.2.1-2.1
+    plan_ref: "§3.2.1 二、2.1"
+    title: "营业执照"
+  - rule_id: PLAN-3.2.1-2.2
+    plan_ref: "§3.2.1 二、2.2"
+    title: "实际经营场所租赁合同或产权材料"
+  - rule_id: PLAN-3.2.1-3.1
+    plan_ref: "§3.2.1 三、3.1"
+    title: "两套业务链交易材料与四流合一"
+  - rule_id: PLAN-3.2.1-3.2
+    plan_ref: "§3.2.1 三、3.2"
+    title: "财务报表（上一年度 + 最近一季/月，含资产负债表与利润表）"
+  - rule_id: PLAN-3.2.1-3.3
+    plan_ref: "§3.2.1 三、3.3"
+    title: "系统历史交易数据（系统子账号等）"
+  - rule_id: PLAN-3.2.1-4.1
+    plan_ref: "§3.2.1 四、4.1"
+    title: "纳税申报表、完税证明、开票额度截图（跨上一年度与最近季/月）"
+
+# ETL / submission 侧 document_type 枚举（与 extraction_record.schema.json 对齐；可扩展）
+document_type_catalog:
+  - id: business_license
+    rule_refs: ["PLAN-3.2.1-2.1"]
+    schema: business_license_schema.json
+  - id: id_card
+    rule_refs: ["PLAN-3.2.1-1.1", "PLAN-3.2-G1"]
+    schema: null
+  - id: lease_contract
+    rule_refs: ["PLAN-3.2.1-2.2", "PLAN-3.2-G3"]
+    schema: null
+  - id: property_rights
+    rule_refs: ["PLAN-3.2.1-2.2", "PLAN-3.2-G4"]
+    schema: null
+  - id: financial_statement
+    rule_refs: ["PLAN-3.2.1-3.2", "PLAN-3.2-G5"]
+    schema: null
+  - id: tax_return
+    rule_refs: ["PLAN-3.2.1-4.1"]
+    schema: null
+  - id: tax_payment_certificate
+    rule_refs: ["PLAN-3.2.1-4.1"]
+    schema: null
+  - id: tax_invoicing_limit_screenshot
+    rule_refs: ["PLAN-3.2.1-4.1"]
+    schema: null
+  - id: transaction_chain_document
+    rule_refs: ["PLAN-3.2.1-3.1"]
+    schema: null
+  - id: system_subaccount_evidence
+    rule_refs: ["PLAN-3.2.1-3.3"]
+    schema: null
+  - id: other
+    rule_refs: []
+    schema: null
+  - id: unknown
+    rule_refs: []
+    schema: null

@@ -1,0 +1,15 @@
+---
+description: 指向工作流单一事实来源与企业 AI 流程（含 Topology Gate）
+alwaysApply: true
+---
+
+# 工作流单一事实来源
+
+涉及 **企业 AI 工作流**、多 Agent 分发与回流、契约优先交付、**Topology Gate**、工作流资产初始化或集成验收时：
+
+1. **先读** 仓库根目录下 `docs/workflow-canonical.md`（优先级与路径索引）。
+2. **按阶段执行** `.cursor/skills/enterprise-ai-workflow/SKILL.md`，必要时展开同目录 `reference.md`、`examples.md`。
+3. **模板与 SOP** 使用 `enterprise-ai-workflow-template/`（`README.md`、`sop/`、`prompts/`、`templates/`）。
+4. **方法论叙述** 以根目录 `AI 原生工作流规范 v3（Cursor 2026 兼容版）.md` 为准；**禁止**以已废止的 v2.5 为依据（见 `archive/workflow-spec-v2.5-superseded.md`）。
+
+若用户当次对话中的口头指示与上述 canonical 链冲突，除非用户 **明确声明覆盖**，否则遵循 canonical 链。

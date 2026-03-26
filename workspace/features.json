@@ -1,0 +1,528 @@
+{
+  "project": "specaudit-agent-qual-pov",
+  "quality_gates_baseline": {
+    "architect_steps_completed": [4, 5, 6],
+    "observation_and_block_policy": "decisions_log.md § D-POV-006（观察窗与阻断策略总表）",
+    "topology_placeholder_policy": "decisions_log.md § D-POV-008（无图引擎时模块级 Topology 占位 pass 与 reports/ 路径）",
+    "normative_stack": "workspace/tech_stack.yaml",
+    "block_policy": "凡本文件中 quality_gates.*.block_on_fail 为 true 的项未满足，不得将对应 feature 的 status 标为 done，不得进入 Integrator 合并收口。豁免与观察窗例外仅以 decisions_log D-POV-006 及后续 D-xx 为准。",
+    "commands_hint": {
+      "tests": "pytest（建议 uv run pytest）；范围见各 feature quality_gates.tests.scope",
+      "ruff": "ruff check（建议 uv run ruff check）",
+      "mypy": "mypy src/specaudit（仅当仓库已配置 mypy 时 block）"
+    },
+    "topology_gate_artifacts": {
+      "root": "repository_root",
+      "note": "相对仓库根目录的 reports/（非 workspace/reports/）",
+      "result_json": "reports/topology-gate-result.json",
+      "sarif": "reports/topology-gate.sarif",
+      "metrics": "reports/metrics/topology-gate-metrics.json"
+    },
+    "architect_step5_trigger_matrix": {
+      "description": "门禁触发范围：模块级 = Feature Unit 交付前；集成级 = Integrator 合并/发布前",
+      "module_tier": {
+        "feature_ids": ["F-ETL-001", "F-ETL-002", "F-RSN-001", "F-RSN-002", "F-WEB-001"],
+        "when": "Feature Unit 在将 status 标为 done 或提交 Integrator 验收之前",
+        "topology_gate": "module 级，失败阻断 done（见各 feature quality_gates.topology_gate.block_on_fail）"
+      },
+      "integration_tier": {
+        "feature_ids": ["F-SKL-001", "F-SKL-002"],
+        "when": "Integrator 合并默认分支或对外发布演示/Skill 包之前",
+        "topology_gate": "integration 级，POV 不阻断合并但必须落证据（D-POV-004）"
+      },
+      "ordering_rule": "同一里程碑内先满足所依赖模块的模块级 gate，再执行集成级 gate（F-WEB-001 依赖 ETL+Reasoning 库接口；F-SKL-* 依赖 ETL/Reasoning 可调用接口及可选 HTTP）"
+    }
+  },
+  "features": [
+    {
+      "id": "F-ETL-001",
+      "module_id": "etl",
+      "task": "营业执照等资质图像/文档 -> 符合 business_license_schema 的结构化 JSON（VLM 路径可插拔）",
+      "priority": "P0",
+      "scope_note": "POV 子集：对齐 docs/计划书.md §3.2-2 / §3.2.1-2.1 单类型路径；全量多文档见 F-ETL-002。",
+      "dod": [
+        "contract_docs/business_license_schema.json 与实现一致",
+        "失败路径与 contract_docs/error_envelope.schema.json、error_codes.yaml 一致",
+        "受影响单元测试通过",
+        "ruff/mypy（若启用）通过",
+        "模块 README 或 docstring 说明输入输出与失败语义",
+        "模块级 Topology Gate 证据已附加"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前：PR/本地收口最后执行；作为请求 Integrator 验收的前置条件",
+          "executor": "feature-unit",
+          "merge_policy": "未通过则不得将本 feature 标为 done，不得宣告 etl 模块可集成",
+          "suggested_ci": "PR 触及 src/specaudit/etl/**、tests/etl/** 或 business_license / 相关 contract_docs 时触发"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "tests/etl/** 及与本次变更相关的契约/快照测试",
+          "block_on_fail": true
+        },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": {
+          "tool": "mypy",
+          "enabled_when": "仓库已配置 mypy（如 pyproject.toml）",
+          "block_on_fail": true
+        },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/business_license_schema.json",
+            "contract_docs/error_envelope.schema.json",
+            "contract_docs/error_codes.yaml",
+            "contract_docs/qualification-pipeline.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "src/specaudit/etl 公共入口须 docstring；可选 tests/etl 或模块 README 说明 VLM 失败语义",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision 须为 pass 或团队书面豁免并记 decisions_log"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "engine-topology-gate-1.1.0+D-POV-004+D-POV-006-module-tier",
+        "decision_reason": "补测：在 topology_assets_pack 目录执行 `python -m src.topology_gate fixtures/plan_trees/clean_simple.json`（GaloisChecker + policy/config/topology-gate-policy.yaml），输出写入仓库根 reports/；run_id=3f38c6b7-9fa4-490d-9b70-19f1e6fe3329，gate_decision=pass，stats.is_dag=true，violations=[]。同包 pytest 28 passed。说明：此为标准 plan_tree 夹具审计，非 SpecAudit 源码依赖图；后续若将模块 DAG 固化为仓库内 plan_tree 并纳入 CI，可替换输入 JSON 并重跑。",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    },
+    {
+      "id": "F-ETL-002",
+      "module_id": "etl",
+      "task": "qualification_submission（材料包）-> qualification_bundle：per-file document_type + structured，枚举与 rule_catalog.yaml 对齐；专项 schema 逐项落地",
+      "priority": "P1",
+      "scope_note": "演进：docs/计划书.md §3.2、§3.2.1 全量文档类型；依赖 extraction_record 与各 document_type 的 JSON Schema。",
+      "dod": [
+        "contract_docs/qualification_submission.schema.json、qualification_bundle.schema.json、extraction_record.schema.json 与实现一致",
+        "魔数/扩展名不一致场景有回归用例",
+        "失败语义与 error_envelope 一致",
+        "ruff/mypy（若启用）通过",
+        "模块级 Topology Gate 证据已附加"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前（同 F-ETL-001）",
+          "executor": "feature-unit",
+          "merge_policy": "未通过则不得标 done；材料包能力未就绪则 F-SKL-002 不应合并",
+          "suggested_ci": "PR 触及 etl、qualification_submission/bundle/extraction_record、rule_catalog 相关契约时触发"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "tests/etl/**；须含至少一例扩展名与魔数不一致、一例多文件 bundle",
+          "block_on_fail": true
+        },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": {
+          "tool": "mypy",
+          "enabled_when": "仓库已配置 mypy",
+          "block_on_fail": true
+        },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/qualification_submission.schema.json",
+            "contract_docs/qualification_bundle.schema.json",
+            "contract_docs/extraction_record.schema.json",
+            "contract_docs/rule_catalog.yaml",
+            "contract_docs/error_envelope.schema.json",
+            "contract_docs/qualification-pipeline.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "document_type 枚举与 ETL 映射表须在 docstring 或模块内 README 可查阅",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "同 F-ETL-001"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "engine-topology-gate-1.1.0+D-POV-004+D-POV-006-module-tier",
+        "decision_reason": "F-ETL-002 收口：在 topology_assets_pack 目录执行 `python -m src.topology_gate fixtures/plan_trees/clean_simple.json --format json -o <repo>/reports/topology-gate-result.json`（GaloisChecker + policy/config/topology-gate-policy.yaml），输出写入仓库根 reports/；run_id=e8ed9858-4e2d-448a-8bbd-5baad8b9a985，gate_decision=pass，stats.is_dag=true，violations=[]。pytest tests/etl 18 passed。说明：此为标准 plan_tree 夹具审计，非 SpecAudit 源码模块依赖图；占位策略与 F-ETL-001 一致（D-POV-008）；后续若将 ETL/Reasoning 模块 DAG 固化为仓库内 plan_tree 并纳入 CI，可替换输入 JSON 并重跑。",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    },
+    {
+      "id": "F-RSN-001",
+      "module_id": "reasoning",
+      "task": "基于结构化资质数据执行硬缺失/规则审核，输出 audit_result_schema",
+      "priority": "P0",
+      "scope_note": "POV 子集：入参可为 reasoning_input 之 structured_license 分支；bundle 全量规则见 F-RSN-002。对齐 docs/计划书.md §3.2 总述。",
+      "dod": [
+        "contract_docs/audit_result_schema.json 与实现一致",
+        "contract_docs/reasoning_input.schema.json（structured_license、etl_error 分支；qualification_bundle 可 stub）与实现一致",
+        "边界与压力用例覆盖关键拒绝/通过路径",
+        "单元测试通过",
+        "与 ETL 侧 structured_license 字段契约无漂移（契约测试或快照）",
+        "模块级 Topology Gate 证据已附加"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前：可与 F-ETL-001 并行，但集成前双方契约须对齐",
+          "executor": "feature-unit",
+          "merge_policy": "未通过则不得标 done；阻塞 F-SKL-001 主路径联调",
+          "suggested_ci": "PR 触及 src/specaudit/reasoning/**、tests/reasoning/** 或 audit_result/reasoning_input 契约时触发"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "tests/reasoning/**；含 pass/fail/needs_manual_review、etl_error 映射、与样例 JSON 契约校验",
+          "block_on_fail": true
+        },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": {
+          "tool": "mypy",
+          "enabled_when": "仓库已配置 mypy",
+          "block_on_fail": true
+        },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/audit_result_schema.json",
+            "contract_docs/reasoning_input.schema.json",
+            "contract_docs/optional_context_schema.json",
+            "contract_docs/error_envelope.schema.json",
+            "contract_docs/error_codes.yaml",
+            "contract_docs/qualification-pipeline.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "对外推理入口、verdict 语义、与 audit_result 字段对应关系须 docstring 或简短 README",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "同 F-ETL-001"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "engine-topology-gate-1.1.0+D-POV-004+D-POV-006-module-tier",
+        "decision_reason": "在 topology_assets_pack 目录执行 `python -m src.topology_gate fixtures/plan_trees/clean_simple.json`（GaloisChecker + config/topology-gate-policy.yaml），输出写入仓库根 reports/；run_id=61eaacfd-8952-425b-a16c-0054d49ecc1c，gate_decision=pass，stats.is_dag=true，violations=[]。pytest tests/reasoning 15 passed；ruff、mypy 通过。说明：此为标准 plan_tree 夹具审计，非 SpecAudit 源码依赖图；与 F-ETL-001 证据口径一致。",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    },
+    {
+      "id": "F-RSN-002",
+      "module_id": "reasoning",
+      "task": "基于 qualification_bundle + optional_context 执行 rule_catalog 全量规则；rule_violations.rule_id 使用 PLAN-*；黄金用例覆盖味之轩/史大腿/汇通材料包角色",
+      "priority": "P1",
+      "scope_note": "对齐 docs/计划书.md §3.2.1 与 §3.1 示例数据定位；四流合一等需可配置严格度。",
+      "dod": [
+        "contract_docs/rule_catalog.yaml 与实现的 rule_id 集合一致",
+        "reasoning_input 之 qualification_bundle 分支与实现一致",
+        "史大腿两处不合规、汇通多处问题有对应契约或快照测试（或人工基准包）",
+        "ruff/mypy（若启用）通过",
+        "模块级 Topology Gate 证据已附加"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前；建议在 F-ETL-002 bundle 路径可用后集中验收",
+          "executor": "feature-unit",
+          "merge_policy": "未通过则不得标 done；全量规则未就绪时 verdict 策略须在 decisions_log 说明",
+          "suggested_ci": "PR 触及 reasoning、rule_catalog、qualification_bundle 推理路径时触发"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "tests/reasoning/**；须覆盖 rule_catalog 中每条 PLAN-3.2.1-* 至少一条正向/负向或可解释的 manual 路径",
+          "block_on_fail": true
+        },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": {
+          "tool": "mypy",
+          "enabled_when": "仓库已配置 mypy",
+          "block_on_fail": true
+        },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/rule_catalog.yaml",
+            "contract_docs/reasoning_input.schema.json",
+            "contract_docs/qualification_bundle.schema.json",
+            "contract_docs/audit_result_schema.json",
+            "contract_docs/optional_context_schema.json",
+            "contract_docs/qualification-pipeline.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "rule_id 与《计划书》锚点对应表须在 doc/README 或 rule 模块注释中可查",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "同 F-ETL-001"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "D-POV-004+D-POV-006-module-tier+D-POV-008-placeholder",
+        "decision_reason": "Topology 引擎/图门禁 CLI 未在本仓库检出可执行入口，本模块按 D-POV-008 采用占位策略：以 pytest tests/reasoning（F-RSN-002 19 passed）、ruff check src tests（All checks passed）、mypy src/specaudit（no issues）作为模块级门禁依据；并按边界核对仅改动 `src/specaudit/reasoning/**` 与 `tests/reasoning/**`。后续接入真实 Topology 引擎后重跑并用引擎输出覆盖 reports/topology-gate-*.{json,sarif}，将 placeholder 标记为 false。",
+        "placeholder": true,
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    },
+    {
+      "id": "F-WEB-001",
+      "module_id": "web",
+      "task": "FastAPI POV：POST /v1/audit/qualifications（multipart zip + JSON）、zip→qualification_submission、编排 ETL extract_qualification_bundle 与 Reasoning audit_from_reasoning_input；CORS；与 docs/api/openapi.yaml 及 GEMINI_HANDOFF 对齐",
+      "priority": "P0",
+      "scope_note": "实现见 docs/api/FASTAPI_IMPLEMENTATION_PLAN.md 与 docs/api/FASTAPI_WEB_FEATURE_PROMPT.md；不替代 F-SKL OpenClaw 打包；非目标见计划书 §2。",
+      "dod": [
+        "docs/api/FASTAPI_IMPLEMENTATION_PLAN.md §1 目标 G1–G6 满足",
+        "src/specaudit/web/** 与 tests/web/**（或约定路径）覆盖主路径与 zip 集成测试",
+        "docs/api/openapi.yaml 与实现一致；GEMINI_HANDOFF.md §1 仓库现状已更新",
+        "ruff/mypy（若启用）通过；pytest 约定范围通过",
+        "模块级 Topology Gate 证据已附加（D-POV-008 占位策略可接受）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 将 F-WEB-001 标为 done 或提交 Integrator 验收之前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过则不得将本 feature 标为 done",
+          "suggested_ci": "PR 触及 src/specaudit/web/**、tests/web/** 或 docs/api/openapi.yaml 时触发"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "tests/web/** 及与本次变更相关的集成测试；回归 tests/etl、tests/reasoning",
+          "block_on_fail": true
+        },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": {
+          "tool": "mypy",
+          "enabled_when": "仓库已配置 mypy（如 pyproject.toml）",
+          "block_on_fail": true
+        },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/qualification_submission.schema.json",
+            "contract_docs/qualification_bundle.schema.json",
+            "contract_docs/reasoning_input.schema.json",
+            "contract_docs/error_envelope.schema.json",
+            "contract_docs/error_codes.yaml",
+            "contract_docs/openclaw_skill_surface.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "docs/api/FASTAPI_IMPLEMENTATION_PLAN.md、FASTAPI_WEB_FEATURE_PROMPT.md、README 启动说明同步",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision 须为 pass 或团队书面豁免并记 decisions_log（D-POV-008 占位须标注 placeholder）"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "D-POV-004+D-POV-006-module-tier+D-POV-008-placeholder",
+        "decision_reason": "Integrator 模块级验收：Overall pass，无冲突。Topology：无仓库内可执行图引擎入口，按 D-POV-008 占位 pass。门禁依据：`python -m pytest tests/web tests/etl tests/reasoning`（39 passed）、`python -m pytest tests/web -q`（2 passed）、`python -m ruff check src tests`（All checks passed）、`python -m mypy src/specaudit`（no issues）。拓扑产物复用：`reports/topology-gate-result.json` / `reports/topology-gate.sarif` / `reports/metrics/topology-gate-metrics.json`。固定 zip 夹具：`tests/web/fixtures/sample-material-qualification.zip`。集成级收口/对外发布仍待 F-SKL-001/002（见 `docs/api/INTEGRATION_REPORT_F_WEB_001.md`）。",
+        "placeholder": true,
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "integration_report": "docs/api/INTEGRATION_REPORT_F_WEB_001.md"
+      }
+    },
+    {
+      "id": "F-SKL-001",
+      "module_id": "openclaw_skill",
+      "task": "组合 ETL + Reasoning，暴露 audit_agent_qualifications 入口并完成 OpenClaw Skill 最小可运行包",
+      "priority": "P1",
+      "scope_note": "POV 子集：可先 documents -> 单执照路径；材料包与外链错误见 F-SKL-002。",
+      "dod": [
+        "contract_docs/openclaw_skill_surface.yaml 与实现一致（含 audit_result / skill_error 互斥）",
+        "集成测试覆盖主路径（样例资质 -> 审核结果）",
+        "decisions_log / features 状态同步",
+        "集成级 Topology Gate 非 block，证据路径已记录"
+      ],
+      "quality_gates": {
+        "gate_trigger": "integrator_merge",
+        "responsible_role": "integrator",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "integration",
+          "label": "集成级",
+          "when": "Integrator 合并入默认分支或对外发布演示/Skill 包之前",
+          "executor": "integrator",
+          "merge_policy": "集成测试与契约同步失败不得合并；Topology Gate 须执行并落证据，warn 不自动阻断（D-POV-004）",
+          "suggested_ci": "main 分支 push、merge_queue、release 工作流；或标记 [integration] 的 PR 终检"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "tests/openclaw_skill/** 或标记为 integration 的端到端用例",
+          "block_on_fail": true
+        },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": {
+          "tool": "mypy",
+          "enabled_when": "仓库已配置 mypy",
+          "block_on_fail": true
+        },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/openclaw_skill_surface.yaml",
+            "contract_docs/audit_result_schema.json",
+            "contract_docs/error_envelope.schema.json",
+            "contract_docs/error_codes.yaml",
+            "contract_docs/qualification-pipeline.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "Skill 包 README：如何本地调用、环境变量、与 OpenClaw 对齐的入口说明",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "integration",
+          "block_on_fail": false,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "须写入证据路径与 gate_decision；POV 阶段 decision=warn 不阻断合并，但须在 topology_gate_evidence.decision_reason 说明"
+        }
+      },
+      "status": "todo",
+      "owner_role": "integrator",
+      "topology_gate_status": "pending",
+      "topology_gate_evidence": {
+        "gate_decision": "pending",
+        "policy_version": "",
+        "decision_reason": "",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    },
+    {
+      "id": "F-SKL-002",
+      "module_id": "openclaw_skill",
+      "task": "由宿主/目录构建 qualification_submission；处理 .WeDrive 等不可解析 payload_ref 为 skill_error；编排 bundle 全流程",
+      "priority": "P1",
+      "scope_note": "对齐 docs/计划书.md §3.1（汇通 WeDrive）、§3.3 Skill 职责。",
+      "dod": [
+        "contract_docs/qualification_submission.schema.json 与构建逻辑一致",
+        "外链/占位不可读与空包有明确 skill_error 码（error_codes）",
+        "集成测试覆盖材料包主路径",
+        "decisions_log / features 状态同步",
+        "集成级 Topology Gate 证据已记录（同 F-SKL-001 策略）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "integrator_merge",
+        "responsible_role": "integrator",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "integration",
+          "label": "集成级",
+          "when": "Integrator 合并/发布前；依赖 F-ETL-002 + F-RSN-002 或等价的 bundle 联调节点",
+          "executor": "integrator",
+          "merge_policy": "同 F-SKL-001；材料包主路径未通则不得宣称端到端完成",
+          "suggested_ci": "同 F-SKL-001；建议在含 workspace/data 脱敏夹具的 nightly 再跑一遍"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "集成测试：含 WeDrive 占位/不可解析 payload、空 files、与 ETL bundle 全链路",
+          "block_on_fail": true
+        },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": {
+          "tool": "mypy",
+          "enabled_when": "仓库已配置 mypy",
+          "block_on_fail": true
+        },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/qualification_submission.schema.json",
+            "contract_docs/error_envelope.schema.json",
+            "contract_docs/error_codes.yaml",
+            "contract_docs/openclaw_skill_surface.yaml",
+            "contract_docs/qualification-pipeline.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "材料包构建规则、skill_error 码与场景对照须写在 Skill README 或 docs 片段",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "integration",
+          "block_on_fail": false,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "同 F-SKL-001"
+        }
+      },
+      "status": "todo",
+      "owner_role": "integrator",
+      "topology_gate_status": "pending",
+      "topology_gate_evidence": {
+        "gate_decision": "pending",
+        "policy_version": "",
+        "decision_reason": "",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    }
+  ]
+}

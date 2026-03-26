@@ -1,0 +1,71 @@
+{
+  "project": "topology-gate",
+  "features": [
+    {
+      "id": "TG-200",
+      "module_id": "topology-gate",
+      "task": "Decouple topology gate runtime from legacy Prometheus surfaces",
+      "priority": "P0",
+      "dod": [
+        "boundary contract established",
+        "standalone runtime does not import frozen legacy paths",
+        "tests and CI pass on standalone module",
+        "debt burndown log updated"
+      ],
+      "status": "done",
+      "owner_role": "feature-unit"
+    },
+    {
+      "id": "TG-201",
+      "module_id": "topology-gate",
+      "task": "Standardize gate result output and schema",
+      "priority": "P0",
+      "dod": [
+        "result object includes gate_decision and policy",
+        "json output validates against schema",
+        "exit code mapping is consistent with decision"
+      ],
+      "status": "done",
+      "owner_role": "feature-unit"
+    },
+    {
+      "id": "TG-202",
+      "module_id": "topology-gate",
+      "task": "Implement baseline and suppressions for noise governance",
+      "priority": "P1",
+      "dod": [
+        "new and known violations are separated",
+        "suppression expiry behavior is enforced",
+        "baseline update requires explicit command"
+      ],
+      "status": "done",
+      "owner_role": "feature-unit"
+    },
+    {
+      "id": "TG-203",
+      "module_id": "topology-gate",
+      "task": "Add SARIF output and CI integration artifacts",
+      "priority": "P1",
+      "dod": [
+        "sarif report generated from topology findings",
+        "ci stores sarif artifact",
+        "rule mapping and fingerprints are present"
+      ],
+      "status": "done",
+      "owner_role": "feature-unit"
+    },
+    {
+      "id": "TG-204",
+      "module_id": "topology-gate",
+      "task": "Run integration acceptance and release-candidate closeout",
+      "priority": "P1",
+      "dod": [
+        "full regression passes",
+        "integration report generated",
+        "documentation set updated for RC decision"
+      ],
+      "status": "done",
+      "owner_role": "integrator"
+    }
+  ]
+}

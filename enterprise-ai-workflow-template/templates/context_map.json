@@ -1,0 +1,42 @@
+{
+  "project": "replace-with-project-name",
+  "version": "1.0.0",
+  "modules": [
+    {
+      "module_id": "auth",
+      "scope": [
+        "login",
+        "token-verify",
+        "refresh-token"
+      ],
+      "owned_paths": [
+        "src/modules/auth/**",
+        "tests/auth/**"
+      ],
+      "interaction_points": [
+        "user-service",
+        "gateway"
+      ],
+      "depends_on": [
+        "user"
+      ]
+    },
+    {
+      "module_id": "user",
+      "scope": [
+        "profile",
+        "user-query",
+        "user-update"
+      ],
+      "owned_paths": [
+        "src/modules/user/**",
+        "tests/user/**"
+      ],
+      "interaction_points": [
+        "auth",
+        "notification"
+      ],
+      "depends_on": []
+    }
+  ]
+}

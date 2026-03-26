@@ -1,0 +1,7 @@
+version: "1.0.0"
+suppressions: []
+  # - fingerprint: "0123abcd4567ef89"
+  #   owner: "team-topology"
+  #   reason: "known false positive for legacy transition node"
+  #   ticket: "ARCH-1234"
+  #   expires_at: "2026-04-01T00:00:00Z"

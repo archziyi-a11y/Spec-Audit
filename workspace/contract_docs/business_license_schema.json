@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specaudit.local/schemas/business_license_v0.1.json",
+  "title": "BusinessLicenseExtraction",
+  "description": "营业执照（及同类主体资质）结构化提取结果 — POV 草案，可与真实版式对齐后迭代",
+  "type": "object",
+  "required": ["document_type", "extraction_confidence"],
+  "properties": {
+    "document_type": {
+      "type": "string",
+      "enum": ["business_license", "unknown"],
+      "description": "文档类型识别结果"
+    },
+    "unified_social_credit_code": {
+      "type": "string",
+      "pattern": "^[0-9A-HJ-NPQRTUWXY]{2}\\d{6}[0-9A-HJ-NPQRTUWXY]{10}$",
+      "description": "统一社会信用代码（18 位）"
+    },
+    "legal_name": {
+      "type": "string",
+      "description": "企业名称（字号）"
+    },
+    "legal_representative": {
+      "type": "string",
+      "description": "法定代表人"
+    },
+    "registered_capital": {
+      "type": "string",
+      "description": "注册资本（保留原始 OCR/VLM 文本，后续可结构化）"
+    },
+    "establishment_date": {
+      "type": "string",
+      "format": "date",
+      "description": "成立日期"
+    },
+    "business_address": {
+      "type": "string",
+      "description": "住所 / 主要经营场所"
+    },
+    "business_scope": {
+      "type": "string",
+      "description": "经营范围摘要"
+    },
+    "valid_until": {
+      "type": "string",
+      "description": "营业期限至，或长期"
+    },
+    "raw_fields": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "未映射到标准字段的原文键值，便于审计"
+    },
+    "extraction_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "整体置信度，供 Reasoning 决策引用"
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "提取过程中的告警（模糊、缺角等）"
+    }
+  },
+  "additionalProperties": false
+}

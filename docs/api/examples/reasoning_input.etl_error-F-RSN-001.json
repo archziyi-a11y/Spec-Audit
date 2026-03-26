@@ -1,0 +1,9 @@
+{
+  "etl_error": {
+    "code": "ETL_EXTRACT_FAILED",
+    "message": "VLM 无法解析版式",
+    "details": {
+      "file_id": "f1"
+    }
+  }
+}

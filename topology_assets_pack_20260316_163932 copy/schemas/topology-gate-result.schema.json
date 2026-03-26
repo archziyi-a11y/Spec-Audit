@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://topology-gate.dev/schemas/topology-gate-result.schema.json",
+  "title": "TopologyGateResult",
+  "type": "object",
+  "required": [
+    "version",
+    "run_id",
+    "timestamp",
+    "gate_decision",
+    "policy_version",
+    "decision_reason",
+    "severity",
+    "policy",
+    "stats",
+    "violations",
+    "governance",
+    "artifacts"
+  ],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "timestamp": {
+      "type": "string"
+    },
+    "gate_decision": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "warn",
+        "block"
+      ]
+    },
+    "policy_version": {
+      "type": "string"
+    },
+    "decision_reason": {
+      "type": "string"
+    },
+    "severity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "version",
+        "thresholds"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "thresholds": {
+          "type": "object",
+          "required": [
+            "pass_lt",
+            "warn_lt"
+          ],
+          "properties": {
+            "pass_lt": {
+              "type": "number"
+            },
+            "warn_lt": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": [
+        "total_nodes",
+        "total_edges",
+        "max_depth",
+        "is_dag"
+      ],
+      "properties": {
+        "total_nodes": {
+          "type": "integer"
+        },
+        "total_edges": {
+          "type": "integer"
+        },
+        "max_depth": {
+          "type": "integer"
+        },
+        "is_dag": {
+          "type": "boolean"
+        }
+      }
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fingerprint",
+          "type",
+          "severity",
+          "message",
+          "nodes",
+          "status"
+        ],
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "number"
+          },
+          "message": {
+            "type": "string"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "known",
+              "suppressed"
+            ]
+          },
+          "suppression_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suppression_ticket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "required": [
+        "new_count",
+        "known_count",
+        "suppressed_count"
+      ],
+      "properties": {
+        "new_count": {
+          "type": "integer"
+        },
+        "known_count": {
+          "type": "integer"
+        },
+        "suppressed_count": {
+          "type": "integer"
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "required": [
+        "json",
+        "sarif"
+      ],
+      "properties": {
+        "json": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sarif": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

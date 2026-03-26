@@ -1,0 +1,7 @@
+{
+  "skill_error": {
+    "code": "SKL_INVALID_REQUEST",
+    "message": "documents 不能为空",
+    "details": {}
+  }
+}

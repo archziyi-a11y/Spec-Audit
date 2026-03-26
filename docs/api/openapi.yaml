@@ -1,0 +1,331 @@
+openapi: 3.0.3
+info:
+  title: SpecAudit Qualification Audit API
+  description: |
+    POV 对外 HTTP 契约（与 `workspace/contract_docs/` 对齐）。
+    - Skill 语义：`openclaw_skill_surface.yaml`（`audit_agent_qualifications`）
+    - 成功/业务结论：`audit_result_schema.json`
+    - 编排/请求级失败：`skill_error` → `error_envelope.schema.json`
+    - 材料包（若走 bundle 全流程）：`qualification_submission.schema.json`
+    - 可选上下文：`optional_context_schema.json`（含 `four_flows_strictness` 等）
+    - POV 小工具：`multipart/form-data` + 字段 `archive`（材料包 zip）；详见 `docs/api/GEMINI_HANDOFF.md` §5
+  version: 0.2.3-draft
+  contact:
+    name: SpecAudit Integrator
+
+servers:
+  - url: http://127.0.0.1:8000
+    description: POV 本地（实现后确认端口）
+
+tags:
+  - name: audit
+    description: 资质审核主链路
+  - name: health
+    description: 存活探测
+
+paths:
+  /v1/audit/qualifications:
+    post:
+      tags: [audit]
+      summary: 提交资质审核请求
+      description: |
+        **POV 小工具（推荐）**：`multipart/form-data`，字段 **`archive`** = 材料包 **`.zip`**（解压后目录结构须与 `workspace/data` 下样例包约定一致，见 `GEMINI_HANDOFF.md`）。
+        可选字段：`optional_context`（JSON 字符串，与 `optional_context_schema.json` 一致）、`locale`。
+
+        **JSON 客户端**：与 `openclaw_skill_surface.yaml` → `entry.request` 同构（`documents` + 可选 `locale` + 可选 `optional_context`）。
+
+        响应：`audit_result` 与 `skill_error` **互斥**（与 surface `validation.exactly_one_of` 一致）。
+        解压失败、非法 zip、缺字段等 → `skill_error`；解压后 ETL 失败 → 管线 `etl_error`→Reasoning→`audit_result`（见 `frontend-integration.zh-CN.md` 第 6.5 节）。
+      operationId: auditAgentQualifications
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [archive]
+              properties:
+                archive:
+                  type: string
+                  format: binary
+                  description: 材料包压缩包（zip）；结构与 `workspace/data` 样例对齐
+                optional_context:
+                  type: string
+                  description: 可选；JSON 字符串，对齐 optional_context_schema.json
+                locale:
+                  type: string
+                  default: zh-CN
+            encoding:
+              archive:
+                contentType: application/zip
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SkillAuditRequest"
+            examples:
+              minimal:
+                summary: 单图 + 默认 locale
+                value:
+                  documents:
+                    - kind: image
+                      payload_ref: "inline://example-1"
+                  locale: zh-CN
+              withOptionalContext:
+                summary: 含可选上下文（与 contract_docs 一致）
+                value:
+                  documents:
+                    - kind: pdf_page
+                      payload_ref: "inline://example-2"
+                  locale: zh-CN
+                  optional_context:
+                    audit_as_of_date: "2026-03-25"
+                    channel: "pov-demo"
+                    four_flows_strictness: strict
+      responses:
+        "200":
+          description: 成功返回业务审核结果 **或** 编排层 skill_error（二者互斥）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkillAuditResponse"
+              examples:
+                pass:
+                  summary: 业务通过
+                  value:
+                    audit_result:
+                      audit_id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+                      verdict: pass
+                      checked_at: "2026-03-25T12:00:00Z"
+                      summary_for_operator: "材料齐全，规则通过。"
+                skillError:
+                  summary: 请求非法或宿主前置失败（非业务 verdict）
+                  value:
+                    skill_error:
+                      code: SKL_INVALID_REQUEST
+                      message: "documents 不能为空"
+        "422":
+          description: 请求体验证失败（实现可选用 HTTP 层校验）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: 未捕获异常（应尽量避免；优先映射为 skill_error 或 audit_result.needs_manual_review）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /v1/submissions:
+    post:
+      tags: [audit]
+      summary: （可选）提交材料包描述 qualification_submission
+      description: |
+        与 `qualification_submission.schema.json` 对齐。用于 F-SKL-002 已构建 `submission_id` + `files[]` 的宿主。
+        HTTP 演示可实现为：先 POST 本接口得到 `submission_id`，再 POST 内部编排；或合并为单端点 — **实现前在本文档更新**。
+      operationId: submitQualificationSubmission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QualificationSubmission"
+      responses:
+        "202":
+          description: 已接受（异步场景占位）
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  submission_id:
+                    type: string
+                    format: uuid
+        "200":
+          description: 同步返回时可直接携带 bundle/audit（实现定义）
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /health:
+    get:
+      tags: [health]
+      summary: 存活检查
+      operationId: healthCheck
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+
+components:
+  schemas:
+    SkillAuditRequest:
+      type: object
+      required: [documents]
+      description: 对齐 `openclaw_skill_surface.yaml` → `entry.request`
+      properties:
+        documents:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SkillDocumentItem"
+        locale:
+          type: string
+          default: zh-CN
+        optional_context:
+          $ref: "#/components/schemas/OptionalContext"
+
+    SkillDocumentItem:
+      type: object
+      required: [kind, payload_ref]
+      properties:
+        kind:
+          type: string
+          enum: [image, pdf_page]
+        payload_ref:
+          type: string
+          description: URL、base64、OpenClaw 媒体句柄或内联引用 — POV 实现须固定一种并文档化
+
+    OptionalContext:
+      type: object
+      description: 对齐 `optional_context_schema.json`
+      properties:
+        audit_as_of_date:
+          type: string
+          format: date
+        channel:
+          type: string
+        four_flows_strictness:
+          type: string
+          enum: [strict, lenient, observe]
+          description: 与 §3.2.1-3.1 四流合一严格度（见 schema 与 D-POV-010）
+
+    SkillAuditResponse:
+      description: audit_result 与 skill_error 互斥（二选一）
+      oneOf:
+        - $ref: "#/components/schemas/AuditResultWrapper"
+        - $ref: "#/components/schemas/SkillErrorWrapper"
+
+    AuditResultWrapper:
+      type: object
+      required: [audit_result]
+      properties:
+        audit_result:
+          $ref: "#/components/schemas/AuditResult"
+        debug:
+          type: object
+          additionalProperties: true
+          description: 非生产或显式 debug 开关
+
+    SkillErrorWrapper:
+      type: object
+      required: [skill_error]
+      properties:
+        skill_error:
+          $ref: "#/components/schemas/ErrorEnvelope"
+
+    AuditResult:
+      type: object
+      description: 对齐 `audit_result_schema.json`
+      required: [audit_id, verdict, checked_at]
+      properties:
+        audit_id:
+          type: string
+          format: uuid
+        verdict:
+          type: string
+          enum: [pass, fail, needs_manual_review]
+        checked_at:
+          type: string
+          format: date-time
+        hard_missing:
+          type: array
+          items:
+            $ref: "#/components/schemas/HardMissingItem"
+        rule_violations:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleViolationItem"
+        evidence_refs:
+          type: array
+          items:
+            type: string
+        summary_for_operator:
+          type: string
+
+    HardMissingItem:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        field:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+    RuleViolationItem:
+      type: object
+      required: [rule_id, message]
+      properties:
+        rule_id:
+          type: string
+          pattern: "^PLAN-|^RSN-"
+          description: 见 `rule_catalog.yaml`
+        message:
+          type: string
+        severity:
+          type: string
+          enum: [error, warning, info]
+
+    ErrorEnvelope:
+      type: object
+      description: 对齐 `error_envelope.schema.json`
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+    QualificationSubmission:
+      type: object
+      description: 对齐 `qualification_submission.schema.json`
+      required: [submission_id, files]
+      properties:
+        submission_id:
+          type: string
+          format: uuid
+        supplier_label:
+          type: string
+        files:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [file_id, kind, payload_ref]
+            properties:
+              file_id:
+                type: string
+              kind:
+                type: string
+                enum: [image, pdf_page, xlsx, other]
+              payload_ref:
+                type: string
+              document_type_hint:
+                type: string
+              source_hint:
+                type: string

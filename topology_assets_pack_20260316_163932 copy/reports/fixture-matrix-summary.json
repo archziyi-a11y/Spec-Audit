@@ -1,0 +1,95 @@
+{
+  "version": "1.0.0",
+  "fixtures_dir": "fixtures\\plan_trees",
+  "total": 8,
+  "results": [
+    {
+      "fixture": "clean_branch.json",
+      "decision": "pass",
+      "severity": 0.0,
+      "violation_count": 0,
+      "governance": {
+        "new_count": 0,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    },
+    {
+      "fixture": "clean_simple.json",
+      "decision": "pass",
+      "severity": 0.0,
+      "violation_count": 0,
+      "governance": {
+        "new_count": 0,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    },
+    {
+      "fixture": "cycle_basic.json",
+      "decision": "block",
+      "severity": 1.0,
+      "violation_count": 3,
+      "governance": {
+        "new_count": 3,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    },
+    {
+      "fixture": "dangling_basic.json",
+      "decision": "block",
+      "severity": 0.9,
+      "violation_count": 2,
+      "governance": {
+        "new_count": 2,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    },
+    {
+      "fixture": "legacy_debt_known.json",
+      "decision": "block",
+      "severity": 0.9,
+      "violation_count": 2,
+      "governance": {
+        "new_count": 2,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    },
+    {
+      "fixture": "legacy_debt_multi.json",
+      "decision": "block",
+      "severity": 0.9,
+      "violation_count": 3,
+      "governance": {
+        "new_count": 3,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    },
+    {
+      "fixture": "level_jump_basic.json",
+      "decision": "warn",
+      "severity": 0.4,
+      "violation_count": 1,
+      "governance": {
+        "new_count": 1,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    },
+    {
+      "fixture": "mixed_structural.json",
+      "decision": "block",
+      "severity": 0.9,
+      "violation_count": 3,
+      "governance": {
+        "new_count": 3,
+        "known_count": 0,
+        "suppressed_count": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "topology-gate"
+version = "0.1.0"
+description = "Standalone topology gate for industrial audit pipelines"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "networkx>=3.0",
+  "pydantic>=2.0.0",
+  "rich>=13.0.0",
+  "typer>=0.9.0",
+  "PyYAML>=6.0.0",
+  "jsonschema>=4.0.0",
+]
+
+[project.scripts]
+topology-gate = "src.topology_gate.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*", "src.*"]

@@ -1,0 +1,335 @@
+# Prometheus Configuration - Default Settings
+# This file contains the default configuration for Project Prometheus
+# Override these settings in environment-specific files (dev.yaml, prod.yaml)
+
+version: "1.0.0"
+
+# System Metadata
+system:
+  name: "Project Prometheus"
+  description: "Protocol-Driven Recursive Optimization System"
+  engine: "Claude Sonnet 4.5"
+  created_at: "2026-02-07"
+
+# Gradient Weights Configuration
+gradients:
+  # Weights for multi-dimensional gradient fusion
+  # Must sum to 1.0 (will be normalized if not)
+  weights:
+    semantic: 0.35      # Semantic quality weight
+    topological: 0.40   # Topological constraint weight (hard constraint)
+    oracle: 0.25        # Oracle pattern alignment weight
+
+# Optimization Parameters
+optimization:
+  max_iterations: 10
+  convergence_threshold: 0.95
+
+  # Learning rate for gradient application
+  learning_rate: 0.1
+
+  # Early stopping configuration
+  early_stopping:
+    enabled: true
+    patience: 3  # Stop if no improvement for N iterations
+    min_delta: 0.01  # Minimum improvement threshold
+
+# Human-in-the-Loop (HITL) Settings
+hitl:
+  enabled: true
+  timeout_seconds: 300  # 5 minutes default timeout
+
+  # Decision points where HITL is triggered
+  decision_points:
+    - "pre_optimization"   # Before starting optimization
+    - "convergence_check"  # When convergence is detected
+    - "high_severity"      # When severity >= threshold
+
+  # Severity threshold for automatic HITL trigger
+  severity_threshold: 0.8
+
+# MCP Bus Configuration
+mcp_bus:
+  name: "prometheus_mcp"
+
+  # Message queue settings
+  queue:
+    max_size: 1000
+    timeout_ms: 30000
+
+  # Heartbeat settings
+  heartbeat:
+    enabled: true
+    interval_seconds: 60
+
+# Agent Configuration
+# Each agent has its own LLM assignment for specialized routing.
+# API keys use "env:VAR_NAME" to reference .env / environment variables.
+agents:
+  generator:
+    default_mode: "expand"  # expand, contract, perturb, reset
+    max_candidates: 5
+    llm:
+      provider: "openai"          # SiliconFlow (OpenAI-compatible) for CN network stability
+      api_key: "env:SILICONFLOW_API_KEY"
+      api_base: "https://api.siliconflow.cn/v1"
+      model: "deepseek-ai/DeepSeek-V3.1"
+      max_tokens: 16384
+      temperature: 0.7
+      timeout_seconds: 600       # Sonnet 4.5 — large plan trees need 3-5 min streaming
+
+  critic_semantic:
+    thresholds:
+      structure: 0.7
+      naming: 0.6
+      granularity: 0.65
+      completeness: 0.75
+    llm:
+      provider: "openai"          # SiliconFlow (OpenAI-compatible)
+      api_key: "env:SILICONFLOW_API_KEY"
+      api_base: "https://api.siliconflow.cn/v1"
+      model: "Qwen/Qwen2.5-32B-Instruct"
+      max_tokens: 4096
+      temperature: 0.5
+
+  critic_oracle:
+    pattern_library: "config/patterns.json"
+    min_confidence: 0.6
+    llm:
+      provider: "deepseek"        # DeepSeek Reasoner (native endpoint)
+      api_key: "env:DEEPSEEK_API_KEY"
+      api_base: "https://api.deepseek.com"
+      model: "deepseek-reasoner"
+      max_tokens: 64000           # DeepSeek max=64K; reasoning_tokens + content share this budget
+      temperature: 0.3
+      timeout_seconds: 300       # DeepSeek Reasoner is a thinking model, needs extra time
+
+  optimizer:
+    collapse_threshold: 3  # Trigger collapse after N stagnations
+    llm:
+      provider: "openai"          # SiliconFlow (OpenAI-compatible)
+      api_key: "env:SILICONFLOW_API_KEY"
+      api_base: "https://api.siliconflow.cn/v1"
+      model: "Qwen/Qwen2.5-14B-Instruct"
+      max_tokens: 4096
+      temperature: 0.5
+
+# Galois Topology Checker
+galois:
+  # Severity levels for violations
+  severity:
+    circular_dependency: 1.0   # Critical
+    unreachable_nodes: 0.8     # High
+    orphaned_tasks: 0.3        # Low
+
+  # Auto-fix certain violations
+  auto_fix:
+    enabled: false
+    safe_fixes_only: true
+
+# Logging Configuration
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: "text"  # text, json
+
+  # Log destinations
+  handlers:
+    console:
+      enabled: true
+      level: "INFO"
+
+    file:
+      enabled: true
+      level: "DEBUG"
+      path: "logs/prometheus.log"
+      max_bytes: 10485760  # 10MB
+      backup_count: 5
+
+    session_log:
+      enabled: true
+      path: "docs/PROMETHEUS_SESSION_LOG.md"
+
+# Storage Configuration
+storage:
+  # Plan tree storage
+  plan_tree:
+    path: "plan_tree.json"
+    backup:
+      enabled: true
+      path: "backups/plan_tree_{timestamp}.json"
+      max_backups: 10
+
+  # Audit history
+  audit_history:
+    path: "docs/AUDITOR_REPORTS.md"
+    max_entries: 100
+
+# Performance Settings
+performance:
+  # Async settings
+  async:
+    max_concurrent_tasks: 10
+    timeout_seconds: 300
+
+  # Caching
+  cache:
+    enabled: true
+    max_size_mb: 100
+    ttl_seconds: 3600  # 1 hour
+
+# Development Mode Settings
+development:
+  debug: false
+  verbose: false
+
+  # Auto-reload on code changes
+  auto_reload: false
+
+  # Mock external services
+  mock_external: false
+
+# Production Mode Settings
+production:
+  debug: false
+  verbose: false
+
+  # Strict validation
+  strict_validation: true
+
+  # Error handling
+  error_handling:
+    retry_enabled: true
+    max_retries: 3
+    retry_delay_seconds: 5
+
+# CLI Settings
+cli:
+  # Default output format
+  output_format: "table"  # table, json, text
+
+  # Color output
+  color: true
+
+  # Progress bars
+  progress:
+    enabled: true
+    style: "spinner"  # spinner, bar
+
+# Security Settings
+security:
+  # Secrets management (placeholder)
+  secrets_provider: "env"  # env, vault, aws_secrets_manager
+
+  # Access control (placeholder)
+  auth:
+    enabled: false
+    provider: "none"
+
+# Integration Settings
+integrations:
+  # WebSocket for real-time HITL (optional)
+  websocket:
+    enabled: false
+    host: "0.0.0.0"
+    port: 8765
+
+  # External knowledge base
+  knowledge_base:
+    enabled: false
+    url: "http://localhost:5000/api"
+
+# ============================================================
+# LLM Provider Configuration (Global Fallback Pool)
+# ============================================================
+# NOTE: Per-agent LLM assignments are in the "agents" section above.
+# This global pool is used as fallback when per-agent config is unavailable,
+# and by standalone scripts or utilities that don't have agent context.
+llm:
+  # Default global provider (used by scripts/utilities without agent context)
+  default_provider: "openai"
+  
+  # Fallback order when default fails
+  fallback_providers:
+    - "deepseek"
+  
+  # Retry settings
+  max_retries: 3
+  retry_delay_seconds: 2.0
+
+  # Hardware constraints
+  hardware:
+    gpu: "RTX 3050"
+    vram_gb: 4
+    local_model_enabled: false
+
+  # Provider configurations
+  # API keys can be:
+  #   - Direct value: "sk-..."
+  #   - Env var reference: "env:OPENAI_API_KEY" or "$OPENAI_API_KEY"
+  #   - Placeholder: "YOUR_KEY_HERE" (treated as empty)
+  providers:
+    openai:
+      api_key: "env:SILICONFLOW_API_KEY"
+      api_base: "https://api.siliconflow.cn/v1"
+      model: "Qwen/Qwen2.5-32B-Instruct"
+      max_tokens: 4096
+      temperature: 0.7
+      timeout_seconds: 120
+      enabled: true
+    
+    anthropic:
+      api_key: "env:ANTHROPIC_API_KEY"
+      api_base: ""
+      model: "claude-sonnet-4-20250514"
+      max_tokens: 4096
+      temperature: 0.7
+      timeout_seconds: 120
+      enabled: false  # No Anthropic key provided
+    
+    deepseek:
+      api_key: "env:DEEPSEEK_API_KEY"
+      api_base: "https://api.deepseek.com"
+      model: "deepseek-reasoner"
+      max_tokens: 8192
+      temperature: 0.3
+      timeout_seconds: 120
+      enabled: true
+
+# ============================================================
+# Web Search Configuration
+# ============================================================
+web_search:
+  # Search engine priority (first available is used)
+  # Options: tavily, bing, serpapi, llm_fallback
+  engine_priority:
+    - "llm_fallback"
+  
+  # API keys (same env: / $ syntax as LLM providers)
+  tavily_api_key: "env:TAVILY_API_KEY"    # ✅ Configured
+  bing_search_key: "env:BING_SEARCH_KEY"  # Not configured
+  serpapi_key: "env:SERPAPI_KEY"           # Not configured
+  
+  # Search settings
+  max_results_per_query: 5
+  timeout_seconds: 30
+  
+  # Tech validation settings
+  tech_validation:
+    cache_ttl_hours: 24
+    deprecation_signals:
+      - "deprecated"
+      - "end of life"
+      - "eol"
+      - "no longer maintained"
+      - "archived"
+
+# Experimental Features
+experimental:
+  # Enable experimental features
+  enabled: false
+
+  # Feature flags
+  features:
+    advanced_collapse: false
+    ml_gradient_prediction: false
+    distributed_optimization: false

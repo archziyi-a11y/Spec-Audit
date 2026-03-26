@@ -1,0 +1,12 @@
+{
+  "structured_license": {
+    "document_type": "business_license",
+    "unified_social_credit_code": "91110000MA01234567",
+    "legal_name": "示例科技有限公司",
+    "valid_until": "2099-12-31",
+    "extraction_confidence": 0.95
+  },
+  "optional_context": {
+    "audit_as_of_date": "2026-03-25"
+  }
+}

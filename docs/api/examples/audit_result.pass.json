@@ -1,0 +1,8 @@
+{
+  "audit_result": {
+    "audit_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+    "verdict": "pass",
+    "checked_at": "2026-03-25T12:00:00Z",
+    "summary_for_operator": "示例：材料齐全，规则通过（脱敏占位）。"
+  }
+}

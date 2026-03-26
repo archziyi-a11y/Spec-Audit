@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QualificationExtractionBundle",
+  "description": "ETL 对一次 qualification_submission 的聚合输出，供 Reasoning 主路径入参 qualification_bundle 使用。不设 $id。",
+  "type": "object",
+  "required": ["submission_id", "extractions"],
+  "properties": {
+    "submission_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "须与 submission.submission_id 一致"
+    },
+    "extractions": {
+      "type": "array",
+      "items": {
+        "$ref": "extraction_record.schema.json"
+      },
+      "description": "每份提交文件一条记录；部分失败策略由实现约定并在 decisions_log 记录"
+    }
+  },
+  "additionalProperties": false
+}

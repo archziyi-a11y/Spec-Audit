@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "specaudit"
+version = "0.1.0"
+description = "代理商资质自动化审核 POV（SpecAudit）"
+requires-python = ">=3.11"
+readme = "workspace/README.md"
+dependencies = [
+  "pydantic>=2",
+  "httpx",
+  "Pillow",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "ruff>=0.4",
+  "mypy>=1.8",
+]
+web = [
+  "fastapi>=0.111",
+  "uvicorn[standard]>=0.30",
+  "python-multipart>=0.0.9",
+]
+# 拓扑检查 / Topology Gate 引擎与 CLI（与 topology_assets_pack 或自建 gate 对齐时安装：pip install -e ".[topology]"）
+topology = [
+  "networkx>=3.2",
+  "rich>=13.7",
+  "typer>=0.12",
+  "PyYAML>=6.0.1",
+  "jsonschema>=4.22",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+# 避免误收集仓库内其它树（如 topology 资产副本、模板目录）下的测试；请使用 `pytest tests` 而非无边界 `pytest .`
+norecursedirs = [
+  ".git",
+  ".venv",
+  "venv",
+  "node_modules",
+  "enterprise-ai-workflow-template",
+  "archive",
+  "workspace",
+  "topology_assets_pack_20260316_163932 copy",
+]
+
+[tool.ruff]
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["specaudit"]
+strict = false
+warn_return_any = false
+ignore_missing_imports = true

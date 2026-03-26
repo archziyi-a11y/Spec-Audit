@@ -1,0 +1,108 @@
+name: Topology CI
+
+on:
+  push:
+    paths:
+      - "src/utils/galois_checker.py"
+      - "src/topology_gate/**"
+      - "tests/**"
+      - "fixtures/**"
+      - "scripts/**"
+      - "requirements.txt"
+      - "schemas/**"
+      - "config/topology-gate-policy.yaml"
+      - "baseline/**"
+      - "suppressions/**"
+      - "docs/**"
+      - ".github/workflows/topology-ci.yml"
+  pull_request:
+    paths:
+      - "src/utils/galois_checker.py"
+      - "src/topology_gate/**"
+      - "tests/**"
+      - "fixtures/**"
+      - "scripts/**"
+      - "requirements.txt"
+      - "schemas/**"
+      - "config/topology-gate-policy.yaml"
+      - "baseline/**"
+      - "suppressions/**"
+      - "docs/**"
+      - ".github/workflows/topology-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  topology-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Run topology-focused tests
+        run: |
+          pytest tests/test_basic.py tests/test_integration.py tests/test_e2e_flow.py tests/test_fixture_matrix.py tests/test_sarif_stability.py tests/test_governance_rules.py -q
+
+      - name: Enforce policy-change companions
+        if: github.event_name == 'pull_request'
+        run: |
+          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -q "^config/topology-gate-policy.yaml$"; then
+            echo "Policy changed, verifying tests and docs are updated..."
+            if ! echo "$CHANGED" | grep -q "^tests/"; then
+              echo "Policy changes require test updates." >&2
+              exit 1
+            fi
+            if ! echo "$CHANGED" | grep -q "^docs/"; then
+              echo "Policy changes require docs updates." >&2
+              exit 1
+            fi
+          fi
+
+      - name: Run topology gate CLI smoke
+        run: |
+          python -m src.topology_gate --help
+
+      - name: Run fixture matrix summary
+        run: |
+          python -m scripts.run_fixture_matrix --fixtures-dir fixtures/plan_trees --output reports/fixture-matrix-summary.json
+
+      - name: Generate gate artifacts (warn observation window)
+        run: |
+          python -m src.topology_gate plan_tree.json --format json --output reports/topology-gate-result.json --sarif-output reports/topology-gate.sarif --metrics-output reports/metrics/topology-gate-metrics.json --warn-as-pass
+
+      - name: Enforce gate decision for CI
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("reports/topology-gate-result.json")
+          data = json.loads(p.read_text(encoding="utf-8"))
+          decision = str(data.get("gate_decision", "unknown"))
+          reason = str(data.get("decision_reason", ""))
+          policy_version = str(data.get("policy_version", "unknown"))
+          print(f"decision={decision} policy_version={policy_version} reason={reason}")
+          if decision == "block":
+              raise SystemExit("Topology Gate blocked the pipeline.")
+          if decision == "warn":
+              print("Warn decision accepted in 48h observation window.")
+          PY
+
+      - name: Upload topology artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: topology-gate-reports
+          path: reports/

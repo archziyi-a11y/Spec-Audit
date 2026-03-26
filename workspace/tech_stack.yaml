@@ -1,0 +1,45 @@
+runtime:
+  language: "python"
+  version: ">=3.11"
+  package_manager: "uv"
+  # 若团队固定使用 pip/poetry，请在 decisions_log 记录后改此处
+
+dependencies:
+  core:
+    - "pydantic>=2"
+    - "httpx"
+  etl:
+    - "Pillow"
+    # VLM 提供方（OpenAI/本地等）在锁定供应商后写入 pinned 版本
+  reasoning:
+    - "无状态逻辑优先；可选轻量 LLM SDK（按需）"
+  testing:
+    - "pytest"
+  quality:
+    - "ruff"
+    - "mypy"
+  topology_gate:
+    # 可选：接入图拓扑门禁 / 策略 YAML / JSON Schema 校验 CLI 时安装 pyproject.toml 的 [topology] 额外依赖
+    - "networkx"
+    - "pydantic>=2"
+    - "rich"
+    - "typer"
+    - "PyYAML"
+    - "jsonschema"
+
+coding_standards:
+  naming: "snake_case for modules/functions, PascalCase for Pydantic models"
+  api:
+    error_format: "code/message/details（与 contract_docs 错误码表对齐）"
+    versioning: "POV 阶段可用模块内版本字段；对外 Skill 接口稳定后再 semver"
+  testing:
+    min_changed_scope_coverage: "POV：核心路径覆盖即可，数值在首迭代后由 Integrator 固化"
+    required_for_merge:
+      - "unit-tests（受影响范围）"
+      - "ruff"
+      - "mypy（若启用）"
+      - "contract_docs 与代码同步"
+      - "topology gate 证据（按模板 README）"
+
+notes:
+  - "防偏航：新增中间件/供应商前须在 Architect 会话做必要性讨论并记入 decisions_log.md"

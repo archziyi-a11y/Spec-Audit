@@ -1,0 +1,18 @@
+{
+  "submission_id": "550e8400-e29b-41d4-a716-446655440000",
+  "supplier_label": "示例材料包",
+  "files": [
+    {
+      "file_id": "lic-1",
+      "kind": "image",
+      "payload_ref": "resolved-by-host",
+      "document_type_hint": "business_license"
+    },
+    {
+      "file_id": "id-1",
+      "kind": "image",
+      "payload_ref": "resolved-by-host",
+      "document_type_hint": "id_card"
+    }
+  ]
+}

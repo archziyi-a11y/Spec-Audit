@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specaudit.local/schemas/audit_result_v0.1.json",
+  "title": "QualificationAuditResult",
+  "description": "资质审核输出 — 硬缺失与规则结论",
+  "type": "object",
+  "required": ["audit_id", "verdict", "checked_at"],
+  "properties": {
+    "audit_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "单次审核标识"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "fail", "needs_manual_review"],
+      "description": "总结论"
+    },
+    "checked_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "hard_missing": {
+      "type": "array",
+      "description": "硬缺失项列表（如关键字段不可解析）",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "examples": ["MISSING_USCC", "ILLEGIBLE_SCAN", "DOC_TYPE_UNKNOWN"]
+          },
+          "message": { "type": "string" },
+          "field": { "type": "string" },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "与 error_envelope.details 对齐的可选结构化信息"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "rule_violations": {
+      "type": "array",
+      "description": "规则违反项；rule_id 须为 contract_docs/rule_catalog.yaml 已登记 id（推荐 PLAN-3.2.* / PLAN-3.2.1-*）",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "message"],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "pattern": "^PLAN-|^RSN-",
+            "description": "业务规则推荐 PLAN- 前缀（见 rule_catalog.yaml）；实现内部码 RSN- 须同步登记",
+            "examples": [
+              "PLAN-3.2.1-2.1",
+              "PLAN-3.2.1-3.1",
+              "PLAN-3.2-G5",
+              "RSN_INVALID_INPUT"
+            ]
+          },
+          "message": { "type": "string" },
+          "severity": {
+            "type": "string",
+            "enum": ["error", "warning", "info"]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "可选：指向原始文件或内部 trace id"
+    },
+    "summary_for_operator": {
+      "type": "string",
+      "description": "给人看的短摘要（可同步到企业微信）"
+    }
+  },
+  "additionalProperties": false
+}

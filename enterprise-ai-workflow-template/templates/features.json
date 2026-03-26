@@ -1,0 +1,53 @@
+{
+  "project": "replace-with-project-name",
+  "features": [
+    {
+      "id": "F-001",
+      "module_id": "auth",
+      "task": "Implement login endpoint with contract validation",
+      "priority": "P1",
+      "dod": [
+        "API contract synced",
+        "unit tests pass",
+        "lint/typecheck pass",
+        "docs updated",
+        "topology gate result attached"
+      ],
+      "status": "todo",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pending",
+      "topology_gate_evidence": {
+        "gate_decision": "pending",
+        "policy_version": "",
+        "decision_reason": "",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    },
+    {
+      "id": "F-002",
+      "module_id": "user",
+      "task": "Implement user profile query and update API",
+      "priority": "P1",
+      "dod": [
+        "contract tests pass",
+        "unit tests pass",
+        "integration test entry added",
+        "docs updated",
+        "topology gate result attached"
+      ],
+      "status": "todo",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pending",
+      "topology_gate_evidence": {
+        "gate_decision": "pending",
+        "policy_version": "",
+        "decision_reason": "",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QualificationExtractionRecord",
+  "description": "单份文件的 ETL 输出；document_type 与 rule_catalog.yaml document_type_catalog 对齐。structured：POV 阶段 business_license 应对齐 business_license_schema.json，其余类型待专项 schema 落地前允许任意键对象，由契约测试与实现共同约束。不设 $id。",
+  "type": "object",
+  "required": ["file_id", "document_type", "structured"],
+  "properties": {
+    "file_id": {
+      "type": "string",
+      "description": "与 qualification_submission.files[].file_id 对应"
+    },
+    "document_type": {
+      "type": "string",
+      "enum": [
+        "business_license",
+        "id_card",
+        "lease_contract",
+        "property_rights",
+        "financial_statement",
+        "tax_return",
+        "tax_payment_certificate",
+        "tax_invoicing_limit_screenshot",
+        "transaction_chain_document",
+        "system_subaccount_evidence",
+        "other",
+        "unknown"
+      ]
+    },
+    "structured": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "结构化抽取结果；document_type=business_license 时须满足 business_license_schema.json"
+    },
+    "extraction_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "可选：该文件整体置信度"
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "可选：ETL 侧告警（模糊、缺角等）"
+    }
+  },
+  "additionalProperties": false
+}

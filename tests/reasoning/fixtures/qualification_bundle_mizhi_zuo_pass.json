@@ -1,0 +1,133 @@
+{
+  "submission_id": "00000000-0000-4000-8000-000000000201",
+  "extractions": [
+    {
+      "file_id": "biz_1",
+      "document_type": "business_license",
+      "structured": {
+        "document_type": "business_license",
+        "unified_social_credit_code": "91110000MA01234567",
+        "legal_name": "味之轩贸易有限公司",
+        "valid_until": "2099-12-31",
+        "extraction_confidence": 0.9
+      }
+    },
+    {
+      "file_id": "id_1",
+      "document_type": "id_card",
+      "structured": {
+        "has_front": true,
+        "has_back": true,
+        "id_valid_until": "2099-12-31"
+      }
+    },
+    {
+      "file_id": "lease_1",
+      "document_type": "lease_contract",
+      "structured": {
+        "lessee_name": "味之轩贸易有限公司",
+        "valid_until": "2099-12-31"
+      }
+    },
+    {
+      "file_id": "tx_1",
+      "document_type": "transaction_chain_document",
+      "structured": {
+        "chain_index": 1,
+        "contract_present": true,
+        "invoice_present": true,
+        "payment_present": true,
+        "logistics_present": true
+      }
+    },
+    {
+      "file_id": "tx_2",
+      "document_type": "transaction_chain_document",
+      "structured": {
+        "chain_index": 2,
+        "contract_present": true,
+        "invoice_present": true,
+        "payment_present": true,
+        "logistics_present": true
+      }
+    },
+    {
+      "file_id": "fin_1",
+      "document_type": "financial_statement",
+      "structured": {
+        "statement_kind": "balance_sheet",
+        "period_bucket": "prior_year",
+        "entity_name": "味之轩贸易有限公司"
+      }
+    },
+    {
+      "file_id": "fin_2",
+      "document_type": "financial_statement",
+      "structured": {
+        "statement_kind": "income_statement",
+        "period_bucket": "prior_year",
+        "entity_name": "味之轩贸易有限公司"
+      }
+    },
+    {
+      "file_id": "fin_3",
+      "document_type": "financial_statement",
+      "structured": {
+        "statement_kind": "balance_sheet",
+        "period_bucket": "recent",
+        "entity_name": "味之轩贸易有限公司"
+      }
+    },
+    {
+      "file_id": "fin_4",
+      "document_type": "financial_statement",
+      "structured": {
+        "statement_kind": "income_statement",
+        "period_bucket": "recent",
+        "entity_name": "味之轩贸易有限公司"
+      }
+    },
+    {
+      "file_id": "sys_1",
+      "document_type": "system_subaccount_evidence",
+      "structured": {
+        "access_path_present": true,
+        "subaccount_id": "sub_001"
+      }
+    },
+    {
+      "file_id": "tax_r_1",
+      "document_type": "tax_return",
+      "structured": {
+        "period_bucket": "prior_year"
+      }
+    },
+    {
+      "file_id": "tax_r_2",
+      "document_type": "tax_return",
+      "structured": {
+        "period_bucket": "recent"
+      }
+    },
+    {
+      "file_id": "tax_p_1",
+      "document_type": "tax_payment_certificate",
+      "structured": {
+        "period_bucket": "prior_year"
+      }
+    },
+    {
+      "file_id": "tax_p_2",
+      "document_type": "tax_payment_certificate",
+      "structured": {
+        "period_bucket": "recent"
+      }
+    },
+    {
+      "file_id": "tax_s_1",
+      "document_type": "tax_invoicing_limit_screenshot",
+      "structured": {}
+    }
+  ]
+}
+

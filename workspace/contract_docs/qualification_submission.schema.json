@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QualificationSubmission",
+  "description": "一次资质报送的材料包描述（Skill/编排层生成）；per-file 携带 kind、payload_ref 与可选 document_type_hint。正式 document_type 以 ETL 输出 extraction_record 为准。不设 $id，便于以 contract_docs 为基解析相对 $ref。",
+  "type": "object",
+  "required": ["submission_id", "files"],
+  "properties": {
+    "submission_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "本次报送唯一标识"
+    },
+    "supplier_label": {
+      "type": "string",
+      "description": "可选：材料包目录名或供应商展示名（如 workspace/data 下文件夹名）"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["file_id", "kind", "payload_ref"],
+        "properties": {
+          "file_id": {
+            "type": "string",
+            "description": "在 submission 内唯一，通常与编排侧文件句柄对应"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["image", "pdf_page", "xlsx", "other"],
+            "description": "负载形态；须结合魔数校验（真实数据可能存在扩展名与内容不一致）"
+          },
+          "payload_ref": {
+            "type": "string",
+            "description": "由宿主解析的字节、URL、OpenClaw 媒体句柄等"
+          },
+          "document_type_hint": {
+            "type": "string",
+            "description": "路径/人工/宿主提示的文档类型，枚举建议与 rule_catalog.yaml document_type_catalog.id 一致；可为空"
+          },
+          "source_hint": {
+            "type": "string",
+            "description": "可选：相对路径或调试标签（如 .WeDrive 外链未解析时标注）"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://specaudit.local/schemas/optional_context_v0.1.json",
+  "title": "OptionalContext",
+  "description": "扩展字段须更新本 schema 并记 decisions_log.md。audit_as_of_date 缺省策略见 decisions_log D-POV-003。",
+  "type": "object",
+  "properties": {
+    "audit_as_of_date": {
+      "type": "string",
+      "format": "date",
+      "description": "审核「有效期」等时间规则的基准日；未提供时由 Reasoning 使用 audit_result.checked_at 的 UTC 日历日"
+    },
+    "channel": {
+      "type": "string",
+      "description": "可选：渠道/平台标识，便于多套时间窗或规则口径并存"
+    },
+    "four_flows_strictness": {
+      "type": "string",
+      "enum": ["strict", "lenient", "observe"],
+      "description": "§3.2.1-3.1 四流合一核验严格度：strict=四流须齐备（缺一为 error）；lenient=缺失单流为 warning；observe=仅记 info 不抬升 verdict（与《计划书》§3.4 人工兜底一致，默认 strict）"
+    }
+  },
+  "additionalProperties": false
+}
