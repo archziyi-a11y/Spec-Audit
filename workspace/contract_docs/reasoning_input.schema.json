@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ReasoningStageInput",
-  "description": "Reasoning 入参：主路径为 qualification_bundle（材料包 ETL 聚合）+ optional_context；兼容遗留单执照 structured_license；失败分支为 etl_error。rule_id 与《计划书》锚点见 rule_catalog.yaml。不设 $id，便于以 contract_docs 目录为基解析相对 $ref。",
+  "description": "Reasoning 入参：主路径为 qualification_bundle（材料包 ETL 聚合）+ optional_context；兼容遗留单执照 structured_license；失败分支为 etl_error。rule_id 与《计划书》锚点见 rule_catalog.yaml。§3.4 待闭合项裁决见 decisions_log 的 **D-RSN-004-001～006** 与 rule_catalog 中 subject_name_alignment / structured_field_conventions。不设 $id，便于以 contract_docs 目录为基解析相对 $ref。",
   "oneOf": [
     {
       "type": "object",

@@ -1,0 +1,24 @@
+{
+  "version": "F-ETL-003-route-strategy-0.1",
+  "route_order": [
+    "path_hint",
+    "generic_ocr_hint_optional",
+    "visual_classifier_hint_optional",
+    "no_hint_fallback"
+  ],
+  "no_hint_fallback": {
+    "document_type": "unknown",
+    "route_confidence": 0.1
+  },
+  "generic_ocr_hint_optional": {
+    "provider": "aliyun",
+    "enabled_when_env": "SPECAUDIT_ALIYUN_OCR_ENABLED=true",
+    "confidence_matched": 0.4,
+    "confidence_not_matched": 0.0
+  },
+  "visual_classifier_hint_optional": {
+    "confidence_high": 0.7,
+    "confidence_low": 0.2
+  }
+}
+

@@ -13,3 +13,8 @@ venv/
 
 # 本地材料样例（可能含业务数据；公开库勿提交）
 workspace/data/
+
+# 本地密钥（勿提交；可从 env.aliyun.example 复制为 .env 或 env.aliyun）
+.env
+env.aliyun
+env.volcengine

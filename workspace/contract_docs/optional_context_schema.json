@@ -2,22 +2,47 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://specaudit.local/schemas/optional_context_v0.1.json",
   "title": "OptionalContext",
-  "description": "扩展字段须更新本 schema 并记 decisions_log.md。audit_as_of_date 缺省策略见 decisions_log D-POV-003。",
+  "description": "扩展字段须更新本 schema 并记 decisions_log.md。audit_as_of_date 缺省策略见 D-POV-003、正式闭合 **D-RSN-004-001**（无策略变更）。包级 coverage / 短路策略见 F-RSN-003（P0/P1 语义对齐）。",
   "type": "object",
   "properties": {
     "audit_as_of_date": {
       "type": "string",
       "format": "date",
-      "description": "审核「有效期」等时间规则的基准日；未提供时由 Reasoning 使用 audit_result.checked_at 的 UTC 日历日"
+      "description": "《计划书》中「有效期内」类比较的显式基准日（唯一请求级字段名）；未提供时由 Reasoning 使用同次 audit_result.checked_at 的 UTC 日历日（D-RSN-004-001 / D-POV-003）"
     },
     "channel": {
       "type": "string",
-      "description": "可选：渠道/平台标识，便于多套时间窗或规则口径并存"
+      "description": "可选：渠道/平台标识；未来若某渠道对「负责人证件」「财报时间窗」等有额外要求，与 decisions_log 中 channel 映射条目联用（D-RSN-004-003 / D-RSN-004-004）"
     },
     "four_flows_strictness": {
       "type": "string",
       "enum": ["strict", "lenient", "observe"],
-      "description": "§3.2.1-3.1 四流合一核验严格度：strict=四流须齐备（缺一为 error）；lenient=缺失单流为 warning；observe=仅记 info 不抬升 verdict（与《计划书》§3.4 人工兜底一致，默认 strict）"
+      "description": "§3.2.1-3.1 四流合一核验严格度（D-POV-010）；机读字段约定见 rule_catalog structured_field_conventions.transaction_chain_document、裁决 D-RSN-004-005。strict=缺一为 error 级违反；lenient=warning；observe=info；默认 strict"
+    },
+    "enable_package_coverage": {
+      "type": "boolean",
+      "description": "是否启用「包级 coverage 评估」（缺哪些 document_type / 关键组合）。默认 false，避免静默改变 P1（金标准）结论。"
+    },
+    "coverage_profile": {
+      "type": "string",
+      "enum": ["p0_screening", "p1_gold"],
+      "description": "coverage 评估所用口径：p0_screening=面向初筛硬缺失；p1_gold=面向金标准回归（默认）。只有在 enable_package_coverage=true 时生效。"
+    },
+    "coverage_signal": {
+      "type": "object",
+      "description": "来自 ETL 或 submission 元数据的 coverage 侧信号；用于在 ETL 可能短路/未深抽时，仍能在 Reasoning 侧做包级缺类判断。若提供，Reasoning 将以此为「document_type 是否存在于材料包」的真源（避免 ETL/Reasoning 双标准）。",
+      "properties": {
+        "document_types_present": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "材料包中实际存在的 document_type 集合（即使对应文件未做深抽/无 extraction_record）。"
+        }
+      },
+      "additionalProperties": false
+    },
+    "short_circuit_on_p0_hard_missing": {
+      "type": "boolean",
+      "description": "若 enable_package_coverage=true 且已可判定 P0 硬缺失，是否短路跳过后续深检查/规则枚举（减少成本与噪声）。默认 false，避免在未裁决时静默改变味之轩（P1）通过结论。"
     }
   },
   "additionalProperties": false

@@ -12,6 +12,9 @@ dependencies = [
   "pydantic>=2",
   "httpx",
   "Pillow",
+  # F-ETL-004：xlsx 结构化解析（openpyxl）与表格辅助（pandas）
+  "openpyxl>=3.1",
+  "pandas>=2.2",
 ]
 
 [project.optional-dependencies]
@@ -24,6 +27,16 @@ web = [
   "fastapi>=0.111",
   "uvicorn[standard]>=0.30",
   "python-multipart>=0.0.9",
+]
+# 真实 VLM：OpenAI 兼容 Vision + PDF 首页栅格化（pypdfium2）
+vlm = [
+  "pypdfium2>=4.30",
+]
+# 阿里云 ocr-api SDK（ETL 可选：SPECAUDIT_ALIYUN_OCR_ENABLED）
+aliyun-ocr = [
+  "alibabacloud-ocr-api20210707>=3.0",
+  "alibabacloud-tea-openapi>=0.3",
+  "alibabacloud-tea-util>=0.3",
 ]
 # 拓扑检查 / Topology Gate 引擎与 CLI（与 topology_assets_pack 或自建 gate 对齐时安装：pip install -e ".[topology]"）
 topology = [
@@ -58,6 +71,10 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
+
+[tool.ruff.lint.per-file-ignores]
+# 中文提示词长行
+"src/specaudit/etl/document_prompts.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

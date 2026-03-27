@@ -42,7 +42,7 @@
 
 ## ——— 复制给 Gemini 的首条消息（节选，可整段粘贴）———
 
-你是前端实现 Agent。请在仓库根目录创建并仅维护 **`frontend/`**（**Vite + React + TypeScript**），实现 POV **资质审核小工具**：
+你是前端实现 Agent。请在仓库根目录创建并仅维护 **`frontend/`**（**Vite + React + TypeScript**），实现 **资质审核工具**：
 
 - 调用 **`POST http://127.0.0.1:8000/v1/audit/qualifications`**（开发环境；Base URL 用环境变量可配置）。
 - 主路径：**`multipart/form-data`**：字段 **`archive`** = 用户选择的 zip；**`optional_context`** 为 **JSON 字符串**（可选）；**`locale`** 可选。

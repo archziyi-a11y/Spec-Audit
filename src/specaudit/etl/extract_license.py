@@ -11,9 +11,10 @@ from __future__ import annotations
 from typing import Any
 
 from specaudit.etl.error_envelope import build_error_envelope
-from specaudit.etl.media import rasterize_for_vlm
+from specaudit.etl.media import prepare_image_for_multimodal, rasterize_for_vlm
 from specaudit.etl.validate_license import (
     BusinessLicenseValidationError,
+    coerce_business_license_dict,
     validate_business_license,
 )
 from specaudit.etl.vlm import (
@@ -47,8 +48,9 @@ def extract_business_license(
         return err
 
     assert png is not None
+    mm_image, mm_mime, _ = prepare_image_for_multimodal(png)
     try:
-        raw = client.extract_license_fields(png, mime="image/png")
+        raw = client.extract_license_fields(mm_image, mime=mm_mime)
     except VlmTimeoutError as exc:
         return build_error_envelope(
             ETL_VLM_TIMEOUT,
@@ -74,6 +76,8 @@ def extract_business_license(
             "VLM 返回非对象",
             {"type": type(raw).__name__},
         )
+
+    raw = coerce_business_license_dict(raw)
 
     try:
         validate_business_license(raw)

@@ -84,3 +84,51 @@ document_type_catalog:
   - id: unknown
     rule_refs: []
     schema: null
+
+# --- F-RSN-004：§3.4 机读约定（与 decisions_log D-RSN-004-* 一致；实现真源见 src/specaudit/reasoning/bundle_rules.py）---
+subject_name_alignment:
+  decision_ref: "D-RSN-004-002"
+  inherits: "D-POV-003"
+  normalization_steps:
+    - "Unicode NFC"
+    - "trim"
+    - "collapse consecutive whitespace to single space"
+  comparison: "case-sensitive string equality"
+  scope_fields_examples:
+    - "lease_contract.structured.lessee_name"
+    - "property_rights.structured.owner_name"
+    - "financial_statement.structured.entity_name"
+    - "business_license.structured.legal_name"
+
+structured_field_conventions:
+  transaction_chain_document:
+    plan_rule_id: "PLAN-3.2.1-3.1"
+    decision_ref: "D-RSN-004-005"
+    per_chain:
+      chain_index:
+        type: integer
+        enum: [1, 2]
+      four_flow_flags:
+        - "contract_present"
+        - "invoice_present"
+        - "payment_present"
+        - "logistics_present"
+    merge_policy: "同一 chain_index 下多文件 structured 的四流布尔取 OR 后再计数"
+    strictness: "optional_context.four_flows_strictness（D-POV-010）；默认 strict"
+  financial_statement:
+    plan_rule_ids: ["PLAN-3.2.1-3.2", "PLAN-3.2-G5"]
+    decision_ref: "D-RSN-004-004"
+    etl_doc_ref: "docs/api/by-feature/F-ETL-004.md"
+    minimum_structured_fields:
+      - "entity_name"
+      - "statement_kind"
+      - "period_bucket"
+      - "extraction_confidence"
+    period_bucket_enum: ["prior_year", "recent"]
+    statement_kind_enum: ["balance_sheet", "income_statement"]
+  property_rights:
+    plan_rule_id: "PLAN-3.2-G4"
+    decision_ref: "D-RSN-004-006"
+    owner_field: "owner_name"
+    valid_until_field: "valid_until"
+    when_valid_until_absent_or_blank: "do not auto-fail on expiry dimension after owner_name matches legal_name (see bundle_rules _prop_ok)"

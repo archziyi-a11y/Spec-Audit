@@ -36,10 +36,26 @@
 |------------|------|
 | F-ETL-001 | 执照抽取、ETL 错误、媒体/`payload_ref` |
 | F-ETL-002 | submission / bundle / extraction_record、多文件与魔数 |
+| F-ETL-003 | Route/Extract、策略表、缓存、通用 OCR 路由（见 `workspace/feature_unit_handoff/F-ETL-003.md`） |
+| F-ETL-004 | `financial_statement` + xlsx 单元格解析与混合兜底 |
+| F-ETL-005 | 味之轩 M1：VLM 输入图像上限；**分发**：`workspace/feature_unit_handoff/PHASE-WEIZHI-README.md` |
+| F-ETL-006 | 味之轩 M2：执照稳定 |
+| F-ETL-007 | 味之轩 M4：Route 降 unknown |
 | F-RSN-001 | reasoning_input 执照分支与 etl_error 映射、audit_result 基础 |
 | F-RSN-002 | rule_catalog、PLAN-*、`bundle` 主路径、`optional_context`（含四流严格度）与展示 |
-| F-SKL-001 | HTTP/Skill 编排、surface 对齐、audit_result vs skill_error |
-| F-SKL-002 | submission 构建、WeDrive/skill_error、端到端 |
+| F-RSN-003 | 包级 coverage/短路 与 `hard_missing` 对齐 |
+| F-RSN-004 | §3.4 **仅契约**（`decisions_log` + `contract_docs`）；**两轮分发**见 `workspace/feature_unit_handoff/PHASE-C-README.md` |
+| F-RSN-005 | 身份证/执照/主体人员（阶段 C-1） |
+| F-RSN-006 | 租赁/产权（阶段 C-2） |
+| F-RSN-007 | 财报/税务时间窗（阶段 C-3） |
+| F-RSN-008 | 四流、交易链、hard_missing、产权兜底（阶段 C-4） |
+| F-RSN-009 | 味之轩 M3：身份证正反/同人两套图 |
+| F-WEB-001 | FastAPI POV、zip→submission、编排 ETL+Reasoning |
+| F-WEB-002 | 味之轩金标准端到端回归、阶段 D 稳定性（web） |
+| F-WEB-003 | 味之轩 M5：HTTP 全链路基线 |
+| F-WEB-004 | 味之轩 M4：zip 路径 hint（web） |
+| F-SKL-001 | OpenClaw Skill 包、`audit_agent_qualifications`、与 **F-WEB 同源编排**（**D-POV-011**）；handoff：`workspace/feature_unit_handoff/F-SKL-001.md` |
+| F-SKL-002 | 目录→`qualification_submission`、WeDrive/skill_error、与 **当前 ETL** 兼容；handoff：`workspace/feature_unit_handoff/F-SKL-002.md` |
 
 （完整说明见 `docs/api/by-feature/README.md`。）
 

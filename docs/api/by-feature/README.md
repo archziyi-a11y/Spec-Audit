@@ -17,9 +17,25 @@
 |------------|----------------------------------------|
 | **F-ETL-001** | 单文件执照抽取、`business_license` 字段、ETL 侧错误码、VLM/媒体与 `payload_ref` 约定 |
 | **F-ETL-002** | `qualification_submission` / `qualification_bundle` / `extraction_record`、`document_type` 枚举、多文件与魔数边界 |
+| **F-ETL-003** | Route/Extract、策略与缓存、通用 OCR 路由与 `document_type_hint`；**分发提示词**：`workspace/feature_unit_handoff/F-ETL-003.md` |
+| **F-ETL-004** | `financial_statement` + xlsx：字段契约、解析失败与 VLM 兜底语义；**handoff**：`workspace/feature_unit_handoff/F-ETL-004.md` |
+| **F-ETL-005** | 味之轩 M1：入 VLM 前图像上限/压缩；**handoff**：`workspace/feature_unit_handoff/F-ETL-005.md` |
+| **F-ETL-006** | 味之轩 M2：`business_license` 稳定；**handoff**：`F-ETL-006.md` |
+| **F-ETL-007** | 味之轩 M4：Route 降 unknown；**handoff**：`F-ETL-007.md` |
 | **F-RSN-001** | `reasoning_input` 的 `structured_license` / `etl_error` 分支、`audit_result` 基础形态与映射 |
 | **F-RSN-002** | `rule_catalog`、`rule_violations.rule_id`（PLAN-*）、`qualification_bundle` 主路径、`optional_context`（含 `four_flows_strictness`）与 verdict/severity 展示 |
-| **F-SKL-001** | 编排 ETL+Reasoning 的 HTTP/Skill 对外路径、`openclaw_skill_surface` 对齐、`audit_result`/`skill_error` 互斥 |
-| **F-SKL-002** | 从目录/宿主构建 `qualification_submission`、`.WeDrive`/不可解析 `skill_error`、端到端流程与集成级 Topology 说明 |
+| **F-RSN-003** | 包级 coverage、深抽短路、`hard_missing` 与 ETL 信号对齐；**handoff**：`workspace/feature_unit_handoff/F-RSN-003.md` |
+| **F-RSN-004** | §3.4 **契约钉死**（`decisions_log` + `contract_docs`）；**禁止**改 `src/specaudit/reasoning`；**handoff**：`workspace/feature_unit_handoff/F-RSN-004.md`；**两轮分发说明**：`workspace/feature_unit_handoff/PHASE-C-README.md` |
+| **F-RSN-005** | 身份证/执照/主体人员（G1/G2）；**handoff**：`workspace/feature_unit_handoff/F-RSN-005.md` |
+| **F-RSN-006** | 租赁/产权（G3/G4）；**handoff**：`workspace/feature_unit_handoff/F-RSN-006.md` |
+| **F-RSN-007** | 财报/税务时间窗（G5）；**handoff**：`workspace/feature_unit_handoff/F-RSN-007.md` |
+| **F-RSN-008** | 四流、两套交易链、hard_missing、产权无有效期兜底；**handoff**：`workspace/feature_unit_handoff/F-RSN-008.md` |
+| **F-RSN-009** | 味之轩 M3：身份证两文件/正反与规则；**handoff**：`workspace/feature_unit_handoff/F-RSN-009.md` |
+| **F-WEB-001** | FastAPI POV、multipart、zip、与 openapi 对齐 |
+| **F-WEB-002** | 味之轩（或夹具）端到端回归命令与期望、阶段 D 稳定性；**handoff**：`workspace/feature_unit_handoff/F-WEB-002.md` |
+| **F-WEB-003** | 味之轩 M5：HTTP 与 inspect 对照基线；**handoff**：`workspace/feature_unit_handoff/F-WEB-003.md` |
+| **F-WEB-004** | 味之轩 M4：`zip_import` 路径 hint；**handoff**：`workspace/feature_unit_handoff/F-WEB-004.md` |
+| **F-SKL-001** | Skill 包、`openclaw_skill_surface`、**复用 web 编排**（D-POV-011）；**handoff**：`workspace/feature_unit_handoff/F-SKL-001.md` |
+| **F-SKL-002** | 目录→submission、WeDrive、与 F-ETL-003/004 兼容；**handoff**：`workspace/feature_unit_handoff/F-SKL-002.md` |
 
 Integrator：将 `by-feature/*.md` 与示例并入 `openapi.yaml`、`frontend-integration.zh-CN.md`，并统一 `info.version`。

@@ -50,7 +50,7 @@ def test_f_rsn_002_shidatui_two_violations() -> None:
     rule_ids = {v.get("rule_id") for v in (out.get("rule_violations") or [])}
     assert "PLAN-3.2.1-3.1" in rule_ids  # 四流合一
     assert "PLAN-3.2.1-2.2" in rule_ids  # 实经营场所租赁/产权材料
-    assert len(rule_ids) == 2
+    assert "PLAN-3.2-G3" in rule_ids  # 租赁合同承租人/有效期
     AuditResult.model_validate(out)
 
 

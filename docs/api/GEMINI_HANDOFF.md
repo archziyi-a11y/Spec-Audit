@@ -10,7 +10,7 @@
 |----|------|
 | **`src/specaudit` HTTP 服务** | **已实现**：在 `src/specaudit/web/` 提供 FastAPI；已落地 `POST /v1/audit/qualifications` 与 `/health` 路由、CORS。 |
 | **`openapi.yaml`** | **文档契约**；`servers` 已占位 `http://127.0.0.1:8000`，待真实服务绑定。 |
-| **`openclaw_skill` 模块** | **占位**：`src/specaudit/openclaw_skill/__init__.py` 仅说明实现见 F-SKL-001/002。 |
+| **`openclaw_skill` 模块** | **代码仍占位**：`src/specaudit/openclaw_skill/__init__.py`；**文档已就绪**：`docs/api/by-feature/F-SKL-001.md`、`F-SKL-002.md` 与 `workspace/feature_unit_handoff/F-SKL-*.md`。 |
 | **ETL + Reasoning** | **库形态可调用**（pytest / 脚本）；非 HTTP。 |
 | **上传 / zip 审核** | **已在 `src/specaudit/web/` 实现**（zip 解压 + `qualification_submission` 构建 + 调用 ETL/Reasoning）；行为仍以 `openapi.yaml` 与 **§5** 契约为准。 |
 
@@ -18,7 +18,7 @@
 
 - **主路径**：**执照 / 材料包 → Reasoning → `audit_result`**（与 ETL、Reasoning 已文档化能力一致）。  
 - **仅实现主路径 HTTP**：以 **`POST /v1/audit/qualifications`** 为对外审核入口；**不**把 **`POST /v1/submissions`** 或完整 Skill 编排作为本阶段必做功能（`openapi` 中可选路径可保留为「扩展/后续」）。  
-- **F-SKL**：**本阶段不实现 Skill 编排**；`docs/api/by-feature/` 下 **F-SKL-001/002 可缺省**；以前端/交接文档为准，不阻塞演示。  
+- **F-SKL**：**Skill 代码**仍待 **F-SKL-001/002** 实现；**by-feature 文档**已提供 **`F-SKL-001.md` / `F-SKL-002.md`**（OpenClaw 表面、submission 构建与错误语义）。前端演示仍以 **HTTP 主路径**为准，**不要求**接 OpenClaw 真机。  
 - **扩展路径**：可与主路径并存（例如折叠区展示 `skill_error` / submission 示例 JSON），**边界以本文档 + `frontend-integration.zh-CN.md` 为准**，不要求接真实 WeDrive 或完整 submission 构建链。
 
 ## 3. 打包清单（交给 Gemini 时包含）
@@ -27,7 +27,7 @@
 - `docs/api/frontend-integration.zh-CN.md`（含 §6 演示定稿）
 - **`docs/api/GEMINI_FRONTEND_PROMPT.md`**（**生成 `frontend/` 小工具时必附**）
 - `docs/api/examples/*.json`
-- `docs/api/by-feature/*.md`（含 `README.md`；F-SKL 缺失不视为阻塞）
+- `docs/api/by-feature/*.md`（含 `README.md`、**F-SKL-001/002** 规格摘要）
 - 可选：`workspace/docs/计划书.md`、`workspace/contract_docs/`（仅当需要核对字段语义时）
 
 ## 4. 复制即用的禁令句（发给 Gemini 的首条约束）

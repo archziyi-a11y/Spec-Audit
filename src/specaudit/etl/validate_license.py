@@ -16,7 +16,7 @@ _USCC_PATTERN = re.compile(
 
 _ALLOWED_DOCUMENT_TYPES = frozenset({"business_license", "unknown"})
 
-_ALLOWED_TOP_KEYS = frozenset(
+ALLOWED_LICENSE_TOP_KEYS = frozenset(
     {
         "document_type",
         "unified_social_credit_code",
@@ -32,6 +32,15 @@ _ALLOWED_TOP_KEYS = frozenset(
         "warnings",
     },
 )
+
+_ALLOWED_TOP_KEYS = ALLOWED_LICENSE_TOP_KEYS
+
+
+def coerce_business_license_dict(data: dict[str, Any]) -> dict[str, Any]:
+    """去掉模型多输出的键，避免 validate 因 additionalProperties 失败。"""
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if k in _ALLOWED_TOP_KEYS}
 
 
 class BusinessLicenseValidationError(ValueError):

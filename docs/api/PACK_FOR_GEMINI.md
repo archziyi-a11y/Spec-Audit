@@ -30,3 +30,5 @@ powershell -ExecutionPolicy Bypass -File scripts/package_gemini_handoff.ps1
 ## 仅做前端时
 
 除上述 zip 外，**务必**让 Gemini **先读**包内 **`GEMINI_FRONTEND_PROMPT.md`**。
+
+仓库内已实现 **`frontend/`**（Vite + React + TS）：开发前在 `frontend/` 执行 `copy .env.example .env`（PowerShell：`Copy-Item .env.example .env`），再 `npm install` / `npm run dev`。详见 **`frontend/README.md`**。

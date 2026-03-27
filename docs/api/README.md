@@ -16,6 +16,7 @@
 | `FASTAPI_WEB_FEATURE_PROMPT.md` | **可单独分发给 Agent**：HTTP 小工具功能模块任务（边界、DoD、门禁、步骤、交付报告；与计划书配套） |
 | `DISTRIBUTION_PROMPT_F_WEB_001.md` | **已填 F-WEB-001** 的「复制即用」会话首条消息（见文内 **——— 复制开始/结束 ———**） |
 | `INTEGRATION_REPORT_F_WEB_001.md` | Integrator 对 **F-WEB-001** 的模块级验收报告（归档；与 `features.json` 证据互指） |
+| `frontend/README.md`（仓库根） | **POV 前端**（Vite+React+TS）：`npm run dev`、`.env.example`、与后端联调 |
 
 ## 约定
 

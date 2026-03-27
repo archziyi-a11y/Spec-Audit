@@ -14,7 +14,7 @@
     "verdict": {
       "type": "string",
       "enum": ["pass", "fail", "needs_manual_review"],
-      "description": "总结论"
+      "description": "总结论。needs_manual_review：业务侧人工复核（与 CI/Topology 门禁失败不同，见 D-POV-006）；四流/边界规则在 lenient、observe 等模式下可能导向本 verdict（D-RSN-004-005）"
     },
     "checked_at": {
       "type": "string",

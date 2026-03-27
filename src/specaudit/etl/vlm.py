@@ -29,6 +29,8 @@ class StubVlmExtractor:
             "legal_name": "POV 示例有限公司",
             "legal_representative": "示例法人",
             "establishment_date": "2020-01-15",
+            # Stub：满足 validity_status，避免 MISSING_VALID_UNTIL
+            "valid_until": "长期",
             "extraction_confidence": 0.92,
             "warnings": [],
         }

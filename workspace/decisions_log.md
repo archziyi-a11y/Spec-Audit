@@ -160,4 +160,139 @@
 - **Rationale**: 避免产品侧在规则“观测 vs 阻断”语义上重复解释；把可配置严格度直接投影到 `rule_violations.severity` 与 `verdict`。
 - **Impact**: `workspace/contract_docs/optional_context_schema.json` 与 `src/specaudit/reasoning/models.py` 增加字段，并由 `src/specaudit/reasoning/bundle_rules.py` 映射到 error/warning/info。
 
+## D-POV-011
+
+- **Context**:
+  1. 《补全计划书》§3.4 **待闭合项**需在 `decisions_log` 与契约中**逐项钉死**，并与 Reasoning/ETL 迭代同步；团队确认按此执行（在 D-POV-003 已有临时默认策略基础上演进）。
+  2. **F-SKL-001 / F-SKL-002** 仍待交付，而 **F-WEB-001** 已实现 **zip → `qualification_submission` → ETL → Reasoning** 的 HTTP 编排；**F-ETL-003～F-WEB-002** 已增强路由、财报 xlsx、coverage、HTTP 金标准测试。Skill 层须**复用**库内已有入口（`specaudit.etl`、`specaudit.reasoning`、与 `specaudit.web` 同源编排逻辑），**避免**与 Web 并行的第二套 bundle 实现。
+  3. **验证层级**：在 **F-SKL-001/002 集成**与 **§3.4/阶段 C 业务真源钉死**完成之后，再开展 **真实味之轩 zip / 脱敏大材料包** 的环境级验收（密钥与数据不落 CI 默认路径）。
+- **Choice**:
+  - §3.4 闭合项的正式裁决与 schema 变更一律 **追加 D-xx** 或更新既有 D-POV-003 子条，并同步 `contract_docs`。
+  - F-SKL-001：以 **`openclaw_skill_surface.yaml`** 为对外契约，交付 **可安装的 Skill 包** + 集成测，内部调用与 **F-WEB-001 等价的 Python API**（或抽取共享编排函数），不重复实现 ETL。
+  - F-SKL-002：`qualification_submission` **目录构建**、`resolve_payload`、`.WeDrive` → `skill_error` / `ETL_PAYLOAD_UNREADABLE` 与 `error_codes` 对齐；依赖上游 bundle 行为以 **当前 ETL 实现**为准。
+- **Rationale**: 保持「上下文闭环」与单一真源；集成成本可控。
+- **Impact**: `features.json` 中 F-SKL-* 的 `scope_note` / `depends_on_features` / `plan_refs` 与 handoff 文档对齐；Integrator 验收顺序：**先库与 HTTP，再 Skill 封装**。
+
+## D-RSN-004-001
+
+- **Context**:《计划书》§3.4「审核基准日」与 `optional_context` 字段约定；D-POV-003 已有临时默认。
+- **Options**:
+  - 改为「提交日」「跑批日」等隐式基准
+  - **保持** 显式字段 + 缺省回退
+- **Choice**（**对 D-POV-003 子条 1 正式闭合，无策略变更**）：
+  - **字段名**：`optional_context.audit_as_of_date`（`format: date`），为《计划书》中「有效期内」类比较的**唯一**请求级显式基准。
+  - **缺失时**：使用同次输出的 `audit_result.checked_at` 的 **UTC 日历日**（与 `optional_context_schema.json` 描述一致）。
+  - **不采用**：未传 `audit_as_of_date` 时改用 HTTP 接收日、材料包 zip 修改时间等替代真源（若产品未来需要，须另 **D-xx** 并扩展 schema + 实现）。
+- **Rationale**: 可重复性（补全计划书 §1「可重复」）要求基准可声明；与现有实现 `audit_as_of_from_context` 一致。
+- **Impact**: F-RSN-005～008 实现须继续以本口径读取基准日；契约层仅强化说明（见 `optional_context_schema.json` description）。
+
+## D-RSN-004-002
+
+- **Context**:《计划书》§3.4「主体名称对齐」；D-POV-003 子条 2 已有默认。
+- **Options**:
+  - 允许简称/别名模糊匹配
+  - **保持** NFC + trim + 空白折叠 + **区分大小写** 相等
+- **Choice**（**对 D-POV-003 子条 2 正式闭合，无算法变更**）：
+  - **归一化**：Unicode **NFC** → 首尾 trim → **连续空白折叠为单空格** → 与对照串 **区分大小写** 比较相等（与 `bundle_rules.normalize_subject_name` 及租赁/产权/财报主体比对一致）。
+  - **不自动**做括号全半角统一、公司后缀（「有限公司」/「有限责任公司」）剔除；此类边界进入 **`needs_manual_review`** 或后续 **D-xx** 扩展，不在本轮静默改口径。
+- **Rationale**: 避免过拟合简称导致误判；机读约定见 `rule_catalog.yaml` → `subject_name_alignment`。
+- **Impact**: ETL 侧 `entity_name` / `lessee_name` / `owner_name` 等应尽量减少前置歧义；Reasoning 侧禁止引入第二套归一化。
+
+## D-RSN-004-003
+
+- **Context**:《计划书》§3.2 列「负责人」身份证有效期；§3.2.1 表「一」仅列法人、实控人。
+- **Options**:
+  - 强制三类证件（法人/实控人/负责人）均独立提交
+  - **保持** D-POV-003 子条 3：平台表优先，负责人非默认强制
+- **Choice**（**对 D-POV-003 子条 3 正式闭合，无业务变更**）：
+  - **对外/自动化真源**：以 **§3.2.1** 为准——至少法人、实控人身份证材料（同人一套即可）。
+  - **负责人**：**不**作为 POV 自动化硬缺失默认项；若某渠道或活动要求负责人证件，须通过 **`optional_context.channel`**（或未来专用字段，另 **D-xx**）声明，并由 Integrator 在 `rule_catalog` / 实现中单独启用 **PLAN-3.2-G1** 扩展路径。
+- **Rationale**: 与平台材料清单一致，避免与「同人一套」重复要求冲突。
+- **Impact**: F-RSN-005 身份证簇规则默认覆盖法人/实控人；负责人加验为可选增强。
+
+## D-RSN-004-004
+
+- **Context**:《计划书》§3.2 与 §3.2.1 对财报、税务「时间窗口」表述并存；需自动化真源与 ETL 字段对齐。
+- **Options**:
+  - 以 §3.2「12 个月 / 截至上月」为自动化主口径
+  - **保持** D-POV-003 子条 4：自动化以 **§3.2.1** 为准
+- **Choice**（**对 D-POV-003 子条 4 正式闭合，无策略反转**）：
+  - **Reasoning 自动化真源**：《计划书》**§3.2.1** —— **上一年度** + **最近一个季度或最近一个月**；税务：**纳税申报表**与**完税证明**均须覆盖 **上一年度** 与 **最近季/月**（与 §3.2.1-4.1 一致）。
+  - **§3.2 五条**：其中财报「12 个月 / 截至上月」视为总述；若与 §3.2.1 字面冲突，**实现与金标准回归以 §3.2.1 为准**（与 D-POV-003 一致）。
+  - **与 F-ETL-004 对齐**：`document_type=financial_statement` 的 `structured` 最小字段集见 **`docs/api/by-feature/F-ETL-004.md`** —— 至少 `entity_name`、`statement_kind`（`balance_sheet` \| `income_statement`）、`period_bucket`（`prior_year` \| `recent`）、`extraction_confidence`；Reasoning 按 `period_bucket` + `statement_kind` 组合校验「两份报表、时间窗、主体名」。
+  - **税务**：各税务类 `document_type` 的 `structured.period_bucket`（或与 ETL 约定等价字段）须能区分「上一年度」与「最近季/月」覆盖；具体抽取形态随 ETL 演进，但**语义**须与本条一致。
+- **Rationale**: 单一自动化真源；与已交付 xlsx 财报路径字段名对齐，减少跨模块歧义。
+- **Impact**: F-RSN-007 实现时间窗规则时须引用本条 + F-ETL-004；`rule_catalog.yaml` 中 `structured_field_conventions.financial_statement` 为索引。
+
+## D-RSN-004-005
+
+- **Context**:《计划书》§3.2.1-3.1「两套业务链」「四流合一」；需最小可验字段与 `needs_manual_review` 策略。
+- **Options**:
+  - 仅做文档级 presence，不要求结构化四流标志
+  - **采用** 布尔四元组 + 链索引（与现有实现一致）
+- **Choice**:
+  - **两套交易链**：以 `document_type=transaction_chain_document` 的 `structured.chain_index` **1 或 2** 区分两条链；每条链至少一条材料（实现已校验）。
+  - **四流合一最小可验字段**（每条链在链内合并布尔 OR）：`contract_present`、`invoice_present`、`payment_present`、`logistics_present`（布尔或可解析为真的约定，见 `bundle_rules` `_parse_bool`）。
+  - **严格度**：`optional_context.four_flows_strictness`（**D-POV-010**）：`strict`（缺一为 **error** 级规则违反，通常导向 **fail**）｜`lenient`（warning，建议人工）｜`observe`（info，不自动否决）；未传时默认 **`strict`**。
+  - **verdict**：四流未闭合时 **不一定** 在 schema 层强制为 `needs_manual_review`；以 **`rule_violations.severity` + 聚合逻辑** 为准（`strict` 下多为 **fail**，`lenient`/`observe` 可抬升为 **needs_manual_review**，与 D-POV-006「业务结论不阻断 CI」区分）。
+- **Rationale**: 与 `bundle_rules._check_transaction_chains` 已落地逻辑一致，避免契约与代码双轨。
+- **Impact**: F-RSN-008 若调整聚合策略须与本条及 D-POV-010 一致；ETL 须尽量填充四布尔与 `chain_index`。
+
+## D-RSN-004-006
+
+- **Context**:《计划书》§3.2-4 / §3.4「产权证明无明确有效期时的判定策略」。
+- **Options**:
+  - 无有效期一律 **fail** 或一律 **pass**
+  - **采用** 分层：归属优先，有效期缺失则**不因「有效期」单独否决**
+- **Choice**:
+  - **归属**：`property_rights.structured.owner_name` 经 **D-RSN-004-002** 归一化后与营业执照 `legal_name` **须一致**，否则 **error**。
+  - **`valid_until` 缺失或空白**：**不**触发「产权已过期」类 **error**；在通过归属校验的前提下，**视为满足**《计划书》「有效期」维度的自动审查（与 `bundle_rules._prop_ok` 一致：缺省 `valid_until` → 真）。
+  - **`valid_until` 可解析且已过期**：**error**（不满足在审基准日仍有效）。
+  - **`valid_until` 不可解析**：**warning**（不单独因解析失败判过期，与身份证 `unparsed` 策略同类）。
+- **Rationale**: 权属证明常无「有效期」字段；业务上优先抓归属与明显过期，避免误杀。
+- **Impact**: F-RSN-006 若增强「无有效期则强制人工」须新 **D-xx** 并改实现与契约。
+
+## D-RSN-004（索引）
+
+- **Context**: Feature **F-RSN-004** 交付收口。
+- **Choice**: §3.4 六项待闭合项分别由 **D-RSN-004-001～006** 钉死；其中 **D-RSN-004-001～004** 显式声明 **继承 D-POV-003 对应子条且无策略反转**。
+- **Artifacts**: `workspace/contract_docs/rule_catalog.yaml`（`subject_name_alignment`、`structured_field_conventions`）、`optional_context_schema.json` / `audit_result_schema.json` / `reasoning_input.schema.json`（描述性修订）、`docs/api/by-feature/F-RSN-004.md`。
+- **Impact**: F-RSN-005～008 开工前必读本节与上述 D-RSN-004-*。
+
+## D-ETL-005
+
+- **Context**: Feature **F-ETL-005**（味之轩 M1）；多模态 API 对单图字节/边长有限制，易触发 `OversizeImage` 类错误。
+- **Choice**: 在 **入多模态前** 对栅格图像执行可配置策略：**最长边缩边** + **JPEG 质量阶梯压缩**至目标字节上限；策略异常时 **回退原图** 并输出 **`mm_*` 告警**，不阻断抽取主路径。环境变量真源：**`SPECAUDIT_MM_IMAGE_POLICY_ENABLED`**、**`SPECAUDIT_MM_MAX_EDGE`**、**`SPECAUDIT_MM_MAX_BYTES`**、**`SPECAUDIT_MM_JPEG_QUALITY_*`**（默认值与语义见 **`docs/api/by-feature/F-ETL-005.md`**）。
+- **Impact**: 执照 VLM、通用文档 VLM、视觉分类等入口统一经 **`prepare_image_for_multimodal`**；与阿里云专项 OCR 主路径解耦。
+
+## D-ETL-006
+
+- **Context**: Feature **F-ETL-006**（味之轩 M2）；`business_license` 需稳定非 stub 结构化，且云与 VLM 路径需可区分、可诊断。
+- **Choice**: **阿里云 RecognizeBusinessLicense** 优先；云为空/不可用/栅格化失败时 **回退 VLM**（大图策略见 **D-ETL-005**）。在 `warnings` 中记录 **回退原因**（`aliyun_ocr_*_fallback_vlm`）与 **`primary_extractor:aliyun_ocr` / `primary_extractor:vlm_fallback`**；契约顶层字段不变。
+- **Impact**: 运维与排障可依据 `warnings` 判断主抽取路径；失败仍经 `structured.etl_error` 与 `ETL_*` 码诊断。
+
+## D-ETL-007
+
+- **Context**: Feature **F-ETL-007**（味之轩 M4 · ETL）；需在 Route 阶段降低 **`document_type=unknown`**，并与 **F-WEB-004**（zip 路径 hint）分工。
+- **Choice**: **`route_strategy`**、**`no_hint_fallback`**、**`_route_one_file`** 内通用 OCR 关键词启发与 **视觉路由** 衔接；本轮以 **`tests/etl/test_qualification_bundle.py`** 回归固化上述行为；契约语义不扩展枚举除非另记 **D-xx**。
+- **Impact**: unknown 相关行为可单元验收；全量材料包 unknown 统计仍以计划书与 Web 侧验收为准。
+
+## D-RSN-009
+
+- **Context**: Feature **F-RSN-009**（味之轩 M3 · reasoning）；材料可能以 **两条 `id_card` 各一面** 呈现，需与 **D-RSN-004-003**、**`PLAN-3.2.1-1.1` / `PLAN-3.2-G1`** 一致验收。
+- **Choice**: 在 **`bundle_rules._check_id_cards`** 内按 **同人**（优先 **`id_number`**，其次归一化 **`holder_name`**，再 **`role`**，最后行索引）聚合 **`has_front`/`has_back`**；**不同人**不得拼成一套；**仅当存在显式 role** 时做法人/实控人（及渠道可选负责人）角色完整性校验（继承 **D-RSN-004-003**）。
+- **Impact**: 同人拆文件不误杀；异人互补仍 **fail**；详见 **`docs/api/by-feature/F-RSN-009.md`**。
+
+## D-WEB-004
+
+- **Context**: Feature **F-WEB-004**（味之轩 M4 · web）；zip 解压后需由 **路径** 推断 **`document_type_hint`**，并与 **F-ETL-007** Route 层互补。
+- **Choice**: 扩展 **`zip_import._guess_document_type_hint`** 中文关键词；**`完税证明`** 在文件名维度优先 **`tax_payment_certificate`**；**`_should_ignore_path`** 过滤常见 OS/归档元数据，避免进入 **`files`**。
+- **Impact**: 味之轩材料包 **`unknown`** 占比下降；规则演进见 **`docs/api/by-feature/F-WEB-004.md`**。
+
+## D-WEB-003
+
+- **Context**: Feature **F-WEB-003**（味之轩 M5 · web）；需 **HTTP 全链路** 与 **`inspect_bundle_from_zip`** 同 env、同 zip 对照，并写入计划书 §5。
+- **Choice**: 以 **`docs/api/by-feature/F-WEB-003.md`** 为 M5 基线真源；**2026-03-27** 对 **`workspace/data/味之轩材料.zip`** 记录 **`audit_id`、`verdict`、主要 `rule_violations`**，与 inspect 摘要（如 **`unknown`、extraction 计数**）交叉可读。
+- **Impact**: Integrator 可复现对照命令；后续迭代以 §5 表与 by-feature 为回归锚点。
+
 <!-- 后续架构选型（VLM 供应商、OpenClaw 版本）请追加 D-POV-00x -->

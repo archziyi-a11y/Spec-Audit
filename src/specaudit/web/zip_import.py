@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import posixpath
 import uuid
 from collections.abc import Callable
@@ -7,35 +8,73 @@ from pathlib import Path
 from typing import Any
 from zipfile import BadZipFile, ZipFile
 
-MAX_ARCHIVE_BYTES = 30 * 1024 * 1024
+# 默认 100MB；示例材料包常超过旧版 30MB 上限。
+# 优先 SPECAUDIT_MAX_ARCHIVE_BYTES（字节）；否则 SPECAUDIT_MAX_ARCHIVE_MB（默认 100）。
+_bytes_env = os.environ.get("SPECAUDIT_MAX_ARCHIVE_BYTES")
+if _bytes_env:
+    MAX_ARCHIVE_BYTES = max(1, int(_bytes_env, 10))
+else:
+    _mb = int(os.environ.get("SPECAUDIT_MAX_ARCHIVE_MB", "100"), 10)
+    MAX_ARCHIVE_BYTES = max(1, _mb) * 1024 * 1024
 
 PathPayloadResolver = Callable[[dict[str, Any]], bytes | None]
 
 
 def _guess_document_type_hint(normalized_path: str) -> str | None:
     path = normalized_path.lower()
-    if "营业执照" in normalized_path or "business_license" in path:
+    file_name = normalized_path.rsplit("/", 1)[-1]
+    if (
+        "营业执照" in normalized_path
+        or "business_license" in path
+        or "企业信息/营业执照" in normalized_path
+    ):
         return "business_license"
     if (
         "身份证" in normalized_path
+        or "法人及实控人" in normalized_path
         or "id_card" in path
         or "id-card" in path
         or "idcard" in path
     ):
         return "id_card"
-    if "租赁" in normalized_path or "lease" in path:
+    if (
+        "租赁" in normalized_path
+        or "lease" in path
+        or "营业场所" in normalized_path
+    ):
         return "lease_contract"
     if "产权" in normalized_path or "property" in path:
         return "property_rights"
-    if "财务报表" in normalized_path or "financial" in path:
+    if (
+        "财务报表" in normalized_path
+        or "financial" in path
+        or "利润表" in normalized_path
+        or "资产负债表" in normalized_path
+    ):
         return "financial_statement"
-    if "纳税申报" in normalized_path or "tax_return" in path:
-        return "tax_return"
-    if "完税" in normalized_path or "tax_payment" in path:
+    if (
+        "完税证明" in file_name
+        or "tax_payment" in path
+    ):
         return "tax_payment_certificate"
-    if "开票额度" in normalized_path or "invoicing" in path:
+    if (
+        "纳税申报" in normalized_path
+        or "申报表" in normalized_path
+        or "tax_return" in path
+    ):
+        return "tax_return"
+    if (
+        "开票额度" in normalized_path
+        or "开票截图" in normalized_path
+        or "invoicing" in path
+    ):
         return "tax_invoicing_limit_screenshot"
-    if "交易" in normalized_path or "transaction" in path:
+    if (
+        "交易" in normalized_path
+        or "transaction" in path
+        or "全业务链条" in normalized_path
+        or "物流签到码" in normalized_path
+    ):
         return "transaction_chain_document"
     return None
 
@@ -49,6 +88,14 @@ def _guess_kind(path: str) -> str:
     if ext in {".xlsx", ".xls"}:
         return "xlsx"
     return "other"
+
+
+def _should_ignore_path(rel_path: str) -> bool:
+    parts = [part for part in rel_path.split("/") if part]
+    if any(part.startswith("__MACOSX") for part in parts):
+        return True
+    basename = parts[-1] if parts else ""
+    return basename in {".DS_Store", "Thumbs.db", "desktop.ini"}
 
 
 def unpack_zip_to_submission(
@@ -74,7 +121,7 @@ def unpack_zip_to_submission(
         if not file_path.is_file() or file_path.name == "archive.zip":
             continue
         rel = file_path.relative_to(extracted_root).as_posix()
-        if rel.startswith("__MACOSX/"):
+        if _should_ignore_path(rel):
             continue
         files.append(
             {

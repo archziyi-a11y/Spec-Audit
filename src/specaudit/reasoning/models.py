@@ -52,6 +52,10 @@ class OptionalContext(BaseModel):
     audit_as_of_date: date | None = None
     channel: str | None = None
     four_flows_strictness: FourFlowsStrictness | None = None
+    enable_package_coverage: bool | None = None
+    coverage_profile: Literal["p0_screening", "p1_gold"] | None = None
+    coverage_signal: dict[str, Any] | None = None
+    short_circuit_on_p0_hard_missing: bool | None = None
 
 
 # --- error_envelope.schema.json ---
