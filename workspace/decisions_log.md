@@ -289,10 +289,184 @@
 - **Choice**: 扩展 **`zip_import._guess_document_type_hint`** 中文关键词；**`完税证明`** 在文件名维度优先 **`tax_payment_certificate`**；**`_should_ignore_path`** 过滤常见 OS/归档元数据，避免进入 **`files`**。
 - **Impact**: 味之轩材料包 **`unknown`** 占比下降；规则演进见 **`docs/api/by-feature/F-WEB-004.md`**。
 
+## D-RSN-010
+
+- **Context**: Feature **F-RSN-010**（P0/P1 分阶段）；旧 **`short_circuit_on_p0_hard_missing`** 若在包级缺类后立即返回，会跳过阶段 1 中执照子审核等门禁段，与「门禁段跑满」目标不一致。
+- **Choice**: 引入 **`optional_context.audit_depth`**：`p0_gate` | **`p1_full`（默认）**；**`audit_qualification_bundle`** 先执行阶段 1（包级缺类 + 执照子审核），**仅在阶段 1 结束后** 若 **`p0_gate`** 则返回，**`p1_full`** 继续阶段 2（`_check_id_cards`～`_check_tax`）。兼容旧字段组合（**`enable_package_coverage` + `coverage_profile=p0_screening` + `short_circuit_on_p0_hard_missing`**）映射为 **`p0_gate`**。
+- **Choice（门禁业务语义补充）**: **`p0_gate`** 下执照**已过期**（`PLAN-3.2-G2`）记为 **warning**（整体倾向 **`needs_manual_review`**），不因过期单独 **`fail`**；**`p1_full`** 下过期仍为 **error**。`audit_structured_license(..., audit_depth=...)` 由 **`_audit_depth`** 解析后传入，与旧字段映射一致。
+- **Impact**: 契约见 **`contract_docs/optional_context_schema.json`**；行为与矩阵见 **`docs/api/by-feature/F-RSN-010.md`**。
+
+## D-RSN-011
+
+- **Context**: Feature **F-RSN-011** 要求在执照子路径落实「门禁缺件完整列表」：`audit_structured_license` 不能因命中首条硬缺失（如 `MISSING_USCC`）提前返回而漏报并存缺件（如 `MISSING_VALID_UNTIL`）。
+- **Choice**:
+  - 将 `audit_structured_license` 调整为 **收集式缺件**：先独立判定并累积 `MISSING_USCC` 与 `MISSING_VALID_UNTIL`，再一次性返回 `hard_missing`。
+  - 钉死优先级：**缺件优先于过期**。当 `hard_missing` 非空时直接按 fail 返回，不再对同字段额外产出过期结论；仅在无缺件语义时进入 `validity_status` 的 `unparsed/expired` 分支。
+  - 与 F-RSN-010 **正交保留**：`audit_depth` 下过期 severity 语义不变（`p1_full=error`, `p0_gate=warning`）。
+- **Rationale**: 对齐《门禁缺件完整列表实施计划》§3/§5 与 handoff 验收矩阵（R1-R5），提升执照缺件可解释性且不改变既有阶段编排。
+- **Impact**: `audit_result.hard_missing` 字段形状不变（仍为数组），仅允许元素个数在执照路径增加；新增 `tests/reasoning/test_f_rsn_011.py` 覆盖聚合与回归行为。
+
 ## D-WEB-003
 
 - **Context**: Feature **F-WEB-003**（味之轩 M5 · web）；需 **HTTP 全链路** 与 **`inspect_bundle_from_zip`** 同 env、同 zip 对照，并写入计划书 §5。
 - **Choice**: 以 **`docs/api/by-feature/F-WEB-003.md`** 为 M5 基线真源；**2026-03-27** 对 **`workspace/data/味之轩材料.zip`** 记录 **`audit_id`、`verdict`、主要 `rule_violations`**，与 inspect 摘要（如 **`unknown`、extraction 计数**）交叉可读。
 - **Impact**: Integrator 可复现对照命令；后续迭代以 §5 表与 by-feature 为回归锚点。
+
+## D-ETL-013-M0
+
+- **Context**: 全量计划 **§4 M0**（`规则保底与LLM增召回-全量实施计划.md`）要求版本化 **路由真值表**、**指标/对照步骤**、**基线报告模板与一次试跑归档**，且 **先于 F-ETL-010**。
+- **Choice**:
+  - **黄金包标识符（脱敏，不进仓完整客户 zip）**：`GOLDEN-WZX-M0`（味之轩类路径模式）、`GOLDEN-SDT-M0`（史大腿类）、`GOLDEN-HT-M0`（汇通类）。完整材料包由业务方保管；仓库仅保留 **路径模式真值** 与 **烟测 zip**（`tests/fixtures/m0_smoke_routing.zip`，无真实内容）。
+  - **真值表路径**：`workspace/data/routing-baseline/packages/golden-*-m0.json`；字段 `expected_document_type_hint` 对齐 `src/specaudit/web/zip_import.py` 的 `_guess_document_type_hint`（zip 解压后写入 `document_type_hint`）。
+  - **可复现校验**：`pytest tests/etl/test_routing_baseline_truth.py`；**仅规则** Route 对照与 `unknown`/ETL 码：`workspace/data/routing-baseline/RUNBOOK.md` + `scripts/m0_baseline_bundle_report.py`（`--rule-only`）。
+  - **基线模板与试跑样例**：`workspace/data/routing-baseline/templates/M0-baseline-report.md`；`workspace/data/routing-baseline/samples/m0-bundle-report-smoke-2026-03-30.json`。
+- **Rationale**: 为 **F-ETL-011** 提供可引用的 M0 真源；与真机模型/VLM 输出解耦（M0 以规则与可脚本化步骤为主）。
+- **Impact**: **F-ETL-010** 不宜标 done 直至 handoff 约定之 **F-ETL-013 M0 checklist** 由 Integrator 验收；Topology Gate 证据由合并方按 `features.json` 写入。
+
+## D-ETL-010-M1
+
+- **Context**: Feature **F-ETL-010** M1；全量计划要求硅基流动等网关 **Base URL / Key / Model** 文档化，且 **Stub 默认不变**；真机单测 **mock 优先**，`pytest -m siliconflow` 可选联调。
+- **Choice**:
+  - **VLM Base URL 优先级**：`SPECAUDIT_OPENAI_BASE_URL` → `SPECAUDIT_SILICONFLOW_BASE_URL` → `https://api.openai.com/v1`（实现见 `vlm_factory._vlm_base_url`）。
+  - **Classifier Base URL 优先级**：`SPECAUDIT_CLASSIFIER_OPENAI_BASE_URL` → `SPECAUDIT_OPENAI_BASE_URL` → `SPECAUDIT_SILICONFLOW_BASE_URL` → 官方默认（`classifier_factory._classifier_base_url`）。
+  - **密钥**：仅环境变量；文档与示例 **占位符**；禁止写入仓库。
+  - **真机测试**：`tests/conftest.py` 对 `@pytest.mark.siliconflow` 默认 `skip`；仅当命令行 `-m` 表达式包含 `siliconflow` 且非 `not siliconflow` 时取消跳过。
+- **Rationale**: 与 `docs/api/VLM_INTEGRATION.zh-CN.md` §8 及硅基流动 OpenAI 兼容路径一致；避免未显式 `-m` 时 CI 误打外网。
+- **Impact**: 联调文档以 **MiniMax-M2.5**（或控制台等价 ID）为示例模型名；超时仍由 `SPECAUDIT_VLM_TIMEOUT_SECONDS` / `SPECAUDIT_CLASSIFIER_TIMEOUT_SECONDS` 控制。
+
+## D-ETL-010-M2
+
+- **Context**: F-ETL-010 M2；每 **次** `extract_qualification_bundle`（一个 `submission_id`）需 **分类 / VLM 调用上限**；`fill_missing` / `override` 须与 **`optional_context` 或 env** 可解释组合；输出可观测 **hint_provenance**、**route_confidence**、**model_id 摘要**（无密钥）。
+- **Choice**:
+  - **预算**：`route_strategy.json`（及内置默认）中 `budgets.max_classifier_calls_per_submission` / `max_vlm_calls_per_submission`；`null` 或缺省表示不限制。超限时 **不发起**对应模型调用，并追加 `warnings`：`route_budget_exhausted:classifier` / `route_budget_exhausted:vlm`。执照路径 VLM 预算耗尽时返回 **`ETL_EXTRACT_FAILED`**（含 budget 说明），**不**用 Stub 伪造执照字段。
+  - **策略矩阵（视觉分类 mode / 置信阈值）**：
+
+| `optional_context.visual_classifier_mode` | `optional_context.visual_classifier_min_confidence` | 生效来源 |
+|------------------------------------------|-----------------------------------------------------|----------|
+| 有合法值 | 有合法值（0～1） | 二者均用请求字段 |
+| 有合法值 | 缺省 | mode 用请求；阈值用 env `SPECAUDIT_CLASSIFIER_MIN_CONFIDENCE` |
+| 缺省 | 有合法值 | mode 用 env `SPECAUDIT_CLASSIFIER_MODE`；阈值用请求 |
+| 缺省 | 缺省 | 全部用 env（与 F-ETL-007 前向兼容） |
+
+  - **ETL 入参**：`extract_qualification_bundle(..., optional_context=...)`；Web multipart 在解压 zip **前**解析 JSON 传入；JSON Skill 路径使用已校验的 `OptionalContext`。
+  - **model 摘要**：非 Stub 时向该文件 `warnings` 追加 `etl_model_meta:vlm=<model_id>` / `etl_model_meta:classifier=<model_id>`，长度超过 80 字符截断并加 `...`（仅模型名，**禁止** Key）。
+  - **按 document_type 分层预算**：本期 **不实施**；若产品需要，另开 D-xx 分期，避免与 handoff「每包总次数」并行膨胀。
+- **Rationale**: 请求级策略与 Reasoning 共用同一 `optional_context` schema；预算在包级聚合，符合成本闸门叙事。
+- **Impact**: `extraction_record.schema.json` 增加可选 `hint_provenance`、`route_confidence`；`optional_context_schema.json` 增加可选视觉路由字段。
+
+## D-ETL-011
+
+- **Context**: 全量计划 **§4 M3 / F-ETL-011** 要求 Route 层 **多候选**（可配置规则）+ **窄域分类**（模型输出限于候选 ∪ 全目录回退）+ **JSON 校验** + 与视觉合并 **顺序钉死**；并与 **M0 基线**可对照。
+- **Choice**:
+  - **候选规则真源**：`route_strategy.json`（及 `route_strategy._DEFAULT_STRATEGY`）内 **`route_candidate_rules`**：`path_segment_rules`、`filename_rules`、同目录邻文件 `document_type_hint` 加权（`sibling_hint_weight` / `max_sibling_scan`）、`max_path_chars` 防恶意超长路径。`enabled: false` 或整段缺省时分类器 allowlist = 全 **`DOCUMENT_TYPE_IDS`**。覆盖路径用 **`SPECAUDIT_ROUTE_STRATEGY_PATH`**（与既有策略一致）。
+  - **窄域与校验**：在 **通用 OCR 补 hint 之后**、调用 **`merge_target_type_with_visual_route`** 之前，用 **`build_classifier_allowlist`**（`route_candidates.py`）计算 **`allowed_document_types`**（总含 `unknown`）。**`OpenAiDocumentClassifier`** 提示词仅列出 allowlist；响应经 **`classifier_json.coerce_classifier_json`**（Draft 2020-12 JSON Schema + allowlist）校验，非法类型 **不静默采纳** → `unknown` + `warnings`（如 `classifier_json_*`）。不支持新签名的分类器走 **TypeError** 回退路径，预测落在 allowlist 外则 **`visual_route_pred_not_in_allowlist_legacy_classifier`** 并 **`unknown`**。
+  - **与 `merge_target_type_with_visual_route` 的合成顺序**（单文件 Route，与 `route_order` 一致）：**`path_hint`（submission `document_type_hint`）→ `generic_ocr_hint_optional`（若启用）→ 计算 **候选 allowlist** → **`visual_classifier_hint_optional`（窄域分类 + 与 hint 的 fill_missing/override）→ `no_hint_fallback`**。在 **fill_missing** 且路径/OCR 已给出类型时，视觉合并 **不改变** 解析类型，但 **保留** `warnings`（含 `route_candidate_allowlist:*`、模型 meta 等）以满足可观测性。
+  - **M0 对照表**：归档路径 **`workspace/data/routing-baseline/reports/F-ETL-011-m0-comparison.md`**（模板 + 复现命令；**before** 列为规则-only M0，**after** 列为启用本 Feature 后的可填栏）。
+- **Rationale**: 规则可配置、不绑单客户包名；模型只吃窄标签任务；失败路径与 **D-ETL-010-M2** 预算、`hint_provenance` 叙事兼容。
+- **Impact**: `bundle._route_one_file` 传入 **`submission.files`** 以算邻文件；`DocumentTypeClassifier` 协议增加可选参数（默认兼容 Stub/测试桩）。
+
+## D-ETL-008
+
+- **Context**: 门禁缺件全景 **期 2** / **F-ETL-008**：执照 **`valid_until`/营业期限** 稳定进入 `structured`；路径可判时提高 **`business_license`** 命中；与 **F-ETL-006**（味之轩 M2 基线）分工需写明。
+- **Choice**:
+  - **期限规范化（与 `license_rules.validity_status` 对齐）**：在 `validate_license` 实现 `extract_valid_until_for_license_rules` 与 `finalize_business_license_structured`；在 **`bundle._extract_by_route`** 中，执照 **云 OCR 成功**与 **VLM 成功**两条路径写入 `structured` **前**均调用 finalize。
+  - **云 OCR 字段合并**：`aliyun_ocr._coalesce_valid_period_from_inner` 汇总多版本 API 字段（如 `validToDate`、`validPeriod`、嵌套 `businessLicenseInfo`、起止拆分字段等），再交给 finalize 做范围文本截尾与日期 ISO 化。
+  - **Route 候选**：`route_strategy.json`（及内置 `_DEFAULT_STRATEGY`）增加路径/文件名关键词 **`yyzz`、`biz_license`、`工商`、`主体资质`**；**通用 OCR hint** 在文本含 **「营业期限」** 时与执照关键词并列触发 `business_license` 倾向。
+  - **与 F-ETL-006**：006 为 M2「执照稳定」契约与验收基线；008 为全景期 2 **专项扩展**（期限召回 + 路由），**不替代** 006；字段语义冲突以本 **D-ETL-008** 与后续 D-xx 为准。
+  - **黄金包 E2E**：味之轩（或产品另行指定）在 **inspect / POST `/v1/audit/qualifications`** 上的 **`valid_until` 空率**由 Integrator 在 **F-ETL-011** 已合并主干上重跑并归档（见门禁全景 **§2.5**）。
+- **Rationale**: 减少「仅 `validPeriod` 键名不一致」或「整段 `至` 范围文本」导致的 **`MISSING_VALID_UNTIL`**；路由侧补常见材料包路径缩写，与 **F-ETL-007 / F-WEB-004** hint 互补。
+- **Impact**: `tests/etl/test_f_etl_008_valid_until.py`；**未**变更 `qualification_bundle.schema.json` 顶层；Reasoning **未**改裁决语义。
+
+## D-RSN-012
+
+- **Context**：门禁缺件全景 **期 1** / **F-RSN-012**：`business_license` 无法从 `extractions` 解析（`lic is None`）时，`hard_missing` 须并列 **`MISSING_DOC_TYPE_*`**（包级 P0 缺类）与 **`MISSING_BUSINESS_LICENSE`**；若 **`enable_package_coverage` 默认关**，线上易只见一条。
+- **Options**：
+  - **A**：保持默认 `enable_package_coverage=false`，仅文档与集成说明「要见包级缺类须显式开」；
+  - **B**：**`audit_depth=p0_gate`** 时隐式启用与 **`coverage_profile=p0_screening`** 相同的包级缺类枚举，**不**改变默认 **`p1_full`**（未显式门禁时仍须显式 `enable_package_coverage` + `p0_screening` 才产出 `MISSING_DOC_TYPE_*`）。
+- **Choice**：**B**（门禁 POV 默认可见多类缺件；金标准全量路径保持历史口径，除非显式开 coverage）。
+- **Rationale**：与 **F-RSN-010** 一致：`p0_gate` 阶段 1 跑满后短路，不进入阶段 2；门禁调用方通常传 `audit_depth=p0_gate`，无需再记一层 coverage 开关即可得到「史大腿类」并列缺类叙事。
+- **Impact**：
+  - **`hard_missing` 顺序**（`bundle_rules.audit_qualification_bundle`）：先 **`extend(_p0_package_missing_items(...))`**（按 `P0_REQUIRED_DOC_TYPES` 迭代顺序），再在 **`lic is None`** 时 **`append(MISSING_BUSINESS_LICENSE)`**（恒为列表**最后一项**）。
+  - **`optional_context_schema.json`**：`audit_depth` 描述补充 F-RSN-012 隐式包级 screening 说明；`coverage_profile` 补充与门禁组合的交叉说明。
+  - **测试**：`tests/reasoning/test_f_rsn_012.py`（#S1～S3 与隐式门禁用例）。
+
+## D-ETL-009
+
+- **Context**：门禁缺件全景 **期 3** / **F-ETL-009**：ETL 失败路径 `map_etl_error_to_audit_result` 长期只产出 **单条** `hard_missing`（如 `ILLEGIBLE_SCAN`），与「D 层在已有多诊断时列全」叙事不一致；须基于 **真实** `ErrorEnvelope.details`，**禁止**伪造业务缺件。
+- **Choice**：
+  - 约定 **`details.etl_per_file_errors`**：`list[{ message, code?, file_id?, ... }]`，由 **编排层 / 宿主** 在聚合多文件失败时填入（与 ETL 单文件 `structured.etl_error` 可组合使用）。
+  - **展开条件**：`len(etl_per_file_errors) >= 2` 且其中 **至少两条** 为有效子项（`dict` + 非空 `message`）；否则 **回退** 为原有 **单条** `hard_missing`（与既有测试兼容）。
+  - **缺省 `hard_missing.code`**：`ETL_EXTRACT_FAILED` / 未知 ETL 码 / `ETL_VLM_TIMEOUT` → `ILLEGIBLE_SCAN`；`ETL_PAYLOAD_UNREADABLE` → `DOC_TYPE_UNKNOWN`。子项可显式 `code` 覆盖。
+  - **首条** `hard_missing[0].details` 含完整 **`etl_per_file_errors`** 副本，便于只读 **`hard_missing[0]`** 的客户端仍见全量子诊断；后续项仅含该文件/索引相关字段。
+- **Rationale**：多条款来自 **Envelope 已携带结构**，非规则层杜撰；与 **F-RSN-011/012**（成功路径列全）正交。
+- **Impact**：`etl_error_mapping.py`；`audit_result_schema.json`、`error_codes.yaml`、`docs/api/openapi.yaml` 描述同步；`tests/reasoning/test_f_etl_009.py`。
+
+## D-ETL-012
+
+- **Context**：全量计划 **§4 M5 / F-ETL-012**：**执照**（及本期接线范围）**云 OCR 优先**，失败或空结果 **回退 VLM**；进程内 **OCR 缓存键**须含 **provider 与版本（及 endpoint）**，避免换地域/SDK 语义时误用旧缓存；与 **F-ETL-008**（`finalize_business_license_structured` / 期限字段）分工：**008** 管字段规范化与路由召回，**012** 管 **cloud_ocr 工厂 + bundle 分支 + 缓存命名空间**，避免双份实现同一 SDK 封装。
+- **Choice**：
+  - **M5 本期 extract 专项范围（接线）**：**营业执照**、**身份证**、**不动产权证**（与 `bundle._extract_by_route` 中 `get_cloud_ocr_client()` 非空且 `kind` 为 `image`/`pdf_page` 的分支一致）；扩展其它 `document_type` 须另开 D-xx 列清单。
+  - **Stub / 未启用**：`SPECAUDIT_ALIYUN_OCR_ENABLED` 未开、缺 Key、或未安装 `alibabacloud-ocr-api20210707` → `get_cloud_ocr_client()` 为 `None`，执照路径走既有 **VLM**（与 F-ETL-010 网关一致），warnings 含 `aliyun_ocr_unavailable_fallback_vlm` 等。
+  - **缓存 namespace**：`aliyun:ocr-api20210707:{ALIBABA_CLOUD_OCR_ENDPOINT 或默认 ocr-api.cn-hangzhou.aliyuncs.com}`；运维强制清缓存可加 **`SPECAUDIT_ALIYUN_OCR_CACHE_BUMP`**（非空即拼入 namespace）。**通用 OCR**（Route hint）与 **结构化 OCR**（extract）共用同一 namespace 格式，按 client 实例计算。
+  - **与 F-ETL-008**：执照 structured 写入前仍经 **`finalize_business_license_structured`**（008）；012 **不**改 Reasoning 规则语义。
+- **Rationale**：对齐 handoff 验收矩阵 C1～C3 与 `VLM_INTEGRATION.zh-CN.md` §7。
+- **Impact**：`ocr_cache.py`、`cloud_ocr.py`、`aliyun_ocr.py`、`bundle.py`；`tests/etl/test_f_etl_012_cloud_ocr_cache.py`；**Topology Gate 证据**由 Integrator 在标 feature done 时补齐。
+
+## D-WEB-005
+
+- **Context**：全量计划 **§4 M6 / F-WEB-005**：`QualificationSubmission.files[]` 的 **`document_type_hint` / `source_hint`** 须经 **HTTP JSON** 与 **OpenClaw Skill JSON** 透传至 ETL（禁止静默忽略）；**安全**要求「公开 API 写 hint 须鉴权」与 **可选**「审核台 Top-3 + 一键确认」的 defer 口径须钉死。
+- **Options**：
+  - **A**：在 POV 单端点强制 API Key；
+  - **B**：保持 **POV 与 F-WEB-001 一致**（本地/内网演示 **无鉴权**），hint 与请求体一并 **Pydantic 校验后原样进入** `build_qualification_submission_from_skill_documents` → `extract_qualification_bundle`；**公网或对外暴露**时由 **网关 / 反向代理 / 宿主** 实施鉴权，并另记运维 D-xx。
+- **Choice**：**B**（实现层不引入第二套「忽略 hint」分支；**H3** 在 POV 下行为为 **接受**经校验的 hint，与「未鉴权即任意篡改」的缓解边界为 **网络信任域**，非应用内匿名公网）。
+- **Rationale**：与现有 `POST /v1/audit/qualifications` 无认证模型一致；避免演示环境因缺 Key 无法测 hint；产品若收紧为 A，可单开 feature 加中间件。
+- **Impact**：
+  - **`SkillDocumentItem`**（`web.models` / `openclaw_skill.skill_request`）与 **`skill_submission_build.build_qualification_submission_from_skill_documents`**；未传 `source_hint` 时默认 **`json`**（标识来自 JSON 入口），与 zip 的 **`source_hint: zip`**（F-WEB-004）可区分来源。
+  - **与 F-WEB-004 优先级**：**同一请求**仅 **multipart zip** 或 **application/json** 二选一；zip 内路径 hint 由 `zip_import` 生成；**纯 JSON** 仅以客户端 `documents[]` 为准，**不**与 zip 规则混排（无并列冲突）。
+  - **「审核台 Top-3 + 一键确认」**：**本期 defer**（不实现 UI）；后续若做，仅影响**下一次提交**的 hint，**不**直接改写 Reasoning 真源（见全量计划 §3 M6）。
+  - **OpenAPI / `openclaw_skill_surface.yaml`**：已与 per-file hint 字段对齐。
+
+## D-INT-M4M6-001
+
+- **Context**：Integrator 对 **规则保底 + 门禁缺件** 相关模块级 Feature 批次（约 **M0 / M4～M6**）做收口核对与回归登记。
+- **Choice**：
+  - **批次结论**：在 **排除 F-RSN-013** 的前提下，**`features.json` 中本批次相关条均为 `done`**，已标 done 者具备 **`topology_gate_evidence`**（`gate_decision`、`policy_version`、`decision_reason`、`reports/` 路径）；**OpenAPI** 与 **`qualification_submission`** 方向一致，**无阻塞契约冲突**（详见集成报告）。
+  - **F-RSN-013（期4、P3）**：Integrator **选定** — **维持 `todo`**，**待产品书面签** `workspace/docs/门禁缺件全景愿景-分期与Feature.md` **§2 期4** 后再实施或再标 done；**未签前**不写入 Topology 证据、不按 WBS 大改代码。若产品决议 **并入 F-RSN-012** 或 **取消期4 范围**，则改为在 **`features.json` 标 `cancelled`**（或等价）并 **另记 D-xx** 说明合并/取消原因（**不**采用「无签即标 done」）。
+- **Regression**（本机，与集成报告「Regression checklist」一致）：`python -m pytest tests/etl tests/reasoning tests/web -q` → **114 passed**，**2 skipped**。
+- **对外交付**：若向前端或外部 Agent 发包，建议以 **`docs/api/`** 全文为 **API 包**（含 **`by-feature/`**、**`openapi.yaml`**、集成报告）。
+- **Artifacts**：集成报告 **[`docs/api/INTEGRATION_REPORT_2026-03-30_M4-M6.md`](../docs/api/INTEGRATION_REPORT_2026-03-30_M4-M6.md)**（相对仓库根）；自 **`workspace/`** 打开本 log 时同一路径为 **`../docs/api/INTEGRATION_REPORT_2026-03-30_M4-M6.md`**（Overall result、Gate summary、Conflict list、Rollback、Merge order、待办）。
+- **Impact**：无源码语义变更；后续 Integrator 若执行 **集成级 Topology Gate**（如 **F-SKL-*** tier），可另记 **D-INT-*** 并更新 **`reports/`** `run_id`。
+
+## D-OPS-001
+
+- **Context**：在 **Windows PowerShell** 下将 `scripts/inspect_bundle_from_zip.py` 的标准输出通过管道落盘（例如 `python ... 2>&1 | Out-File -Encoding utf8 reports\inspect-*.txt`）。
+- **Options**：
+  - 继续依赖管道 + `Out-File` / `>` 重定向；
+  - 由脚本 **`--out PATH`** 在进程内 **`Path.write_text(..., encoding="utf-8")`** 写报告。
+- **Choice**：**一律使用 `--out`** 生成含中文的 inspect 报告；**禁止**用 PowerShell 管道承接该脚本的 stdout 作为「正式归档」。
+- **Rationale**：管道阶段会把 Python 输出的 **UTF-8 字节流**按 **控制台代码页**误解码为错误 Unicode，再写入 UTF-8，产生**不可逆乱码**（甚至出现私用区字符）；与「另存为 UTF-8」无关，**换编辑器编码无法修复**。
+- **Impact**：
+  - `inspect_bundle_from_zip.py` 已支持 **`--out` / `-o`**；`workspace/docs/端到端测试计划-M4M6收口后.md` **第 3 步**示例已改为 `--out`。
+  - 历史误生成的 `reports/inspect-*.txt` 若已损坏，须 **重跑脚本覆盖**，不可视为真源。
+
+## D-OPS-002
+
+- **Context**：同一本机材料包 **`味之轩材料.zip`** 在 **同一 `serve_web` 进程**下，连续两次 **`POST /v1/audit/qualifications`（multipart）**，对照 **`audit_result.hard_missing`**。
+- **Observation**：第一次为 **`MISSING_BUSINESS_LICENSE`**（`_primary_business_license` 未得到可校验的 `BusinessLicense`）；第二次为 **`MISSING_VALID_UNTIL`**（执照子路径已跑通，但 `valid_until` 硬缺失）。两次 **`audit_id` 不同**。
+- **Choice**：在文档与验收口径中明确：**全量外呼 ETL（云 OCR / VLM 等）下，同一 zip 的 `hard_missing` / violations 可能因单次运行输出差异而变化**；**inspect 文本快照与某次 HTTP POST 不对照**，不等于「HTTP 与 CLI 两套实现不一致」。
+- **Rationale**：`bundle_rules._primary_business_license` 依赖 **`BusinessLicense.model_validate(structured)`**；若某次抽取未产出可校验 structured，会先表现为缺照；若产出但 **`valid_until` 规则**未过，则表现为 **`MISSING_VALID_UNTIL`**。
+- **Impact**：
+  - **黄金对照**（inspect vs POST）宜：**同一次 `extract_qualification_bundle` 结果**上同时跑摘要与 Reasoning，或接受「多次 POST 区间」结论而非单点快照。
+  - **证据路径**：首次 POST 响应 `reports/step4-http-味之轩.json`；复测 `reports/step4-http-味之轩-rerun.json`（2026-03-30）。
+
+## D-WEB-006
+
+- **Context**：POV 小工具 `frontend/` 需支持 **粗筛效率对照**（`audit_depth=p0_gate`）、**离线归档**（导出 JSON），以及 **多材料包串行处理**（人离开页签后回来查看结果），且不改变 OpenAPI 请求/响应 schema。
+- **Choice**：
+  - **单次**：保留原 `multipart` 主路径；增加 **本轮耗时**展示；**`audit_result` / `skill_error`** 均可 **下载 UTF-8 JSON**（包装字段含 `export_kind`、`file_name`、`duration_ms` 等，便于与 CLI 对照）。
+  - **批量**：浏览器 **多选 `.zip`** → **串行** `POST`（每包共用当前表单合成的 `optional_context`）；结果 **表格** 展示摘要；每行可导出单包 JSON；全部完成后可 **合并导出**（`export_kind: specaudit-batch-audit-report`）。
+  - **无**服务端任务队列：关页即丢进度（与 **D-WEB-005** POV 无鉴权、内网演示一致）。
+- **Rationale**：最小实现满足「腾出手、回来收报告」；导出 JSON 比截屏更利于 Integrator 与 `inspect` / `post_audit_zip_http` 对齐。
+- **Impact**：**`docs/api/frontend-integration.zh-CN.md` §6.8**、`GEMINI_FRONTEND_PROMPT.md`、`GEMINI_HANDOFF.md`、**`F-WEB-003.md`**、**`workspace/docs/端到端测试计划-M4M6收口后.md`** 第 4 步已交叉引用；后续改 UI 须同步 §6.8。
 
 <!-- 后续架构选型（VLM 供应商、OpenClaw 版本）请追加 D-POV-00x -->

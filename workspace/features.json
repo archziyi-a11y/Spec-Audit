@@ -21,7 +21,7 @@
     "architect_step5_trigger_matrix": {
       "description": "门禁触发范围：模块级 = Feature Unit 交付前；集成级 = Integrator 合并/发布前",
       "module_tier": {
-        "feature_ids": ["F-ETL-001", "F-ETL-002", "F-ETL-003", "F-ETL-004", "F-ETL-005", "F-ETL-006", "F-ETL-007", "F-RSN-001", "F-RSN-002", "F-RSN-003", "F-RSN-004", "F-RSN-005", "F-RSN-006", "F-RSN-007", "F-RSN-008", "F-RSN-009", "F-WEB-001", "F-WEB-002", "F-WEB-003", "F-WEB-004"],
+        "feature_ids": ["F-ETL-001", "F-ETL-002", "F-ETL-003", "F-ETL-004", "F-ETL-005", "F-ETL-006", "F-ETL-007", "F-ETL-013", "F-ETL-008", "F-ETL-009", "F-ETL-010", "F-ETL-011", "F-ETL-012", "F-RSN-001", "F-RSN-002", "F-RSN-003", "F-RSN-004", "F-RSN-005", "F-RSN-006", "F-RSN-007", "F-RSN-008", "F-RSN-009", "F-RSN-010", "F-RSN-011", "F-RSN-012", "F-RSN-013", "F-WEB-001", "F-WEB-002", "F-WEB-003", "F-WEB-004", "F-WEB-005"],
         "when": "Feature Unit 在将 status 标为 done 或提交 Integrator 验收之前",
         "topology_gate": "module 级，失败阻断 done（见各 feature quality_gates.topology_gate.block_on_fail）"
       },
@@ -1410,6 +1410,376 @@
       }
     },
     {
+      "id": "F-RSN-010",
+      "module_id": "reasoning",
+      "task": "P0 门禁与规则分阶段：门禁段跑满后短路 + 全量模式开关；optional_context 契约与 audit_qualification_bundle 编排",
+      "priority": "P0",
+      "scope_note": "真源：workspace/docs/P0门禁与规则分阶段实施计划.md；上位：补全计划书 §1 P0/P1。handoff：F-RSN-010.md。仅改 src/specaudit/reasoning、tests/reasoning 与 contract_docs（optional_context / audit_result / openapi 若存在）。与 F-RSN-003 包级短路语义演进对齐；默认行为须 backward compatible（建议默认 p1_full）。",
+      "plan_refs": [
+        "workspace/docs/P0门禁与规则分阶段实施计划.md",
+        "workspace/docs/补全计划书.md"
+      ],
+      "handoff_doc": "workspace/feature_unit_handoff/F-RSN-010.md",
+      "depends_on_features": ["F-RSN-003"],
+      "dod": [
+        "§6.1 规则→产物矩阵已填并与实现一致",
+        "p0_gate（或等价）下阶段 1 结束后再短路；门禁 hard_missing 列表完整于阶段定义",
+        "optional_context_schema.json / pydantic OptionalContext / OpenAPI 同源",
+        "decisions_log 追加 D-xx（行为或默认变更）",
+        "docs/api/by-feature/F-RSN-010.md",
+        "tests/reasoning/** 新增/更新通过",
+        "模块级 Topology Gate 证据"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 reasoning 或 optional_context 契约时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/reasoning/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/optional_context_schema.json",
+            "contract_docs/audit_result_schema.json",
+            "contract_docs/reasoning_input.schema.json",
+            "contract_docs/rule_catalog.yaml",
+            "contract_docs/error_codes.yaml",
+            "contract_docs/qualification-pipeline.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-RSN-010.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "module_delivery：clean_simple 拓扑门禁通过（warn-as-pass）；F-RSN-010 audit_depth（p0_gate 阶段1跑满后短路、p1_full 全量）、optional_context 契约与 tests/reasoning 已验证",
+        "run_id": "d3fdc1cc-8b46-4b55-9913-5ab6a0d106d2",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-RSN-010.md"
+      }
+    },
+    {
+      "id": "F-RSN-011",
+      "module_id": "reasoning",
+      "task": "门禁缺件完整列表（执照 POV）：audit_structured_license 收集式 hard_missing，与 F-RSN-010 正交",
+      "priority": "P1",
+      "scope_note": "真源：workspace/docs/门禁缺件完整列表实施计划.md；handoff：F-RSN-011.md。仅改 src/specaudit/reasoning、tests/reasoning；契约无破坏性（hard_missing 仍为数组）。必须保留 F-RSN-010（audit_depth、阶段1/2、过期 severity）。不扩展 ETL 映射与阶段2跨类型缺件（本期）。",
+      "plan_refs": [
+        "workspace/docs/门禁缺件完整列表实施计划.md",
+        "docs/api/by-feature/F-RSN-010.md"
+      ],
+      "handoff_doc": "workspace/feature_unit_handoff/F-RSN-011.md",
+      "depends_on_features": ["F-RSN-010"],
+      "dod": [
+        "audit_structured_license：USCC 与 valid_until 缺件可同次列出（test_f_rsn_011 覆盖）",
+        "缺件优先于过期；p0_gate / p1_full 过期 severity 回归通过",
+        "docs/api/by-feature/F-RSN-011.md 与 decisions_log D-RSN-011",
+        "tests/reasoning/** 全通过；ruff 触及路径通过",
+        "模块级 Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 reasoning 执照规则时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/reasoning/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/audit_result_schema.json",
+            "contract_docs/rule_catalog.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-RSN-011.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "module_delivery：clean_simple 拓扑门禁通过（warn-as-pass）；F-RSN-011 执照收集式 hard_missing、test_f_rsn_011 R1–R5、tests/reasoning 已验证",
+        "run_id": "5bb5581f-350c-46b0-8b4d-a94be720cd4a",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-RSN-011.md"
+      }
+    },
+    {
+      "id": "F-RSN-012",
+      "module_id": "reasoning",
+      "task": "门禁缺件全景·编排：无执照 extraction 时合并包级缺类与 MISSING_BUSINESS_LICENSE；optional_context/coverage 策略与 F-RSN-010 一致",
+      "priority": "P1",
+      "scope_note": "真源：workspace/docs/门禁缺件全景愿景-分期与Feature.md §2 期1。仅 src/specaudit/reasoning、tests/reasoning、contract_docs（描述）。handoff：`F-RSN-012.md`。依赖 F-RSN-010、F-RSN-003、F-RSN-011。",
+      "plan_refs": [
+        "workspace/docs/门禁缺件全景愿景-分期与Feature.md",
+        "workspace/docs/门禁缺件完整列表实施计划.md",
+        "workspace/docs/规则保底与LLM增召回-全量实施计划.md"
+      ],
+      "handoff_doc": "workspace/feature_unit_handoff/F-RSN-012.md",
+      "depends_on_features": ["F-RSN-010", "F-RSN-003", "F-RSN-011"],
+      "dod": [
+        "§3 F-RSN-012 DoD 于 门禁缺件全景愿景-分期与Feature.md",
+        "docs/api/by-feature/F-RSN-012.md",
+        "decisions_log D-xx（默认 coverage / 合并顺序）",
+        "tests/reasoning/**；Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 reasoning bundle_rules 时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/reasoning/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/audit_result_schema.json",
+            "contract_docs/optional_context_schema.json"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-RSN-012.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：F-RSN-012 策略 B — audit_depth=p0_gate 隐式等同 p0_screening 包级缺类枚举；或显式 enable_package_coverage+p0_screening。p1_full 默认仅 MISSING_BUSINESS_LICENSE（#S3）。hard_missing 顺序：先 MISSING_DOC_TYPE_*（P0_REQUIRED_DOC_TYPES），末 MISSING_BUSINESS_LICENSE。D-RSN-012；optional_context_schema 描述已对齐。pytest tests/reasoning 49 passed。",
+        "run_id": "a5bebf56-c42d-4bdb-b214-11a87d0d7ca6",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-RSN-012.md"
+      }
+    },
+    {
+      "id": "F-RSN-013",
+      "module_id": "reasoning",
+      "task": "门禁缺件全景·可选期4：产品签「阶段2不跑满」时仍输出跨类型缺类提示（coverage 或轻量枚举；不复制阶段2全规则）",
+      "priority": "P3",
+      "scope_note": "真源：workspace/docs/门禁缺件全景愿景-分期与Feature.md §2 期4（可选）。**产品未签前可保持 todo 或取消**；若并入 F-RSN-012 则本 Feature 可标 cancelled 并在 decisions_log 说明。依赖 F-RSN-010、F-RSN-012。",
+      "plan_refs": ["workspace/docs/门禁缺件全景愿景-分期与Feature.md"],
+      "handoff_doc": "workspace/feature_unit_handoff/F-RSN-013.md",
+      "depends_on_features": ["F-RSN-010", "F-RSN-012"],
+      "dod": [
+        "产品签字的范围说明 + decisions_log D-xx",
+        "docs/api/by-feature/F-RSN-013.md",
+        "tests/reasoning/**；Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级（可选）",
+          "when": "产品签期4后",
+          "executor": "feature-unit",
+          "merge_policy": "未签不得标 done",
+          "suggested_ci": "PR 触及 reasoning bundle 时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/reasoning/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/audit_result_schema.json",
+            "contract_docs/optional_context_schema.json"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-RSN-013.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "todo",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pending",
+      "topology_gate_evidence": {}
+    },
+    {
+      "id": "F-ETL-008",
+      "module_id": "etl",
+      "task": "门禁缺件全景·ETL：执照 valid_until/营业期限召回与路由命中（味之轩等黄金包）；与 F-ETL-006 关系见全景文档",
+      "priority": "P1",
+      "scope_note": "真源：workspace/docs/门禁缺件全景愿景-分期与Feature.md §2 期2。src/specaudit/etl/**、tests/etl/**。不改 reasoning 裁决语义。",
+      "plan_refs": [
+        "workspace/docs/门禁缺件全景愿景-分期与Feature.md",
+        "workspace/docs/规则保底与LLM增召回-全量实施计划.md",
+        "docs/api/by-feature/F-ETL-006.md"
+      ],
+      "handoff_doc": "workspace/feature_unit_handoff/F-ETL-008.md",
+      "depends_on_features": ["F-ETL-005", "F-ETL-006", "F-ETL-007"],
+      "dod": [
+        "§3 F-ETL-008 DoD 于 门禁缺件全景愿景-分期与Feature.md",
+        "docs/api/by-feature/F-ETL-008.md",
+        "inspect_bundle / 或约定黄金包验收记录",
+        "tests/etl/**；Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 etl 执照路径时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/etl/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/qualification_bundle.schema.json"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-ETL-008.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：F-ETL-008 执照 valid_until 归一（validate_license finalize）、云 OCR 营业期限字段合并、route_strategy 执照路径/「营业期限」OCR 倾向；云+VLM 成功路径均 finalize；D-ETL-008。pytest tests/etl 45 passed（2 skipped）。黄金包 E2E 按门禁全景 §2.5 在 F-ETL-011 主干重跑。",
+        "run_id": "a5bebf56-c42d-4bdb-b214-11a87d0d7ca6",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-ETL-008.md"
+      }
+    },
+    {
+      "id": "F-ETL-009",
+      "module_id": "etl",
+      "task": "门禁缺件全景·ETL：etl_error→audit_result 多原因/多条 hard_missing 或结构化 details",
+      "priority": "P2",
+      "scope_note": "真源：workspace/docs/门禁缺件全景愿景-分期与Feature.md §2 期3。etl_error_mapping、error_envelope 消费、tests。**全量计划门禁 §3 最小 DoD = 至少一种 ETL 码**；若需「所有 ETL_* 多原因」须 decisions_log 分期或另开 Feature。",
+      "plan_refs": [
+        "workspace/docs/门禁缺件全景愿景-分期与Feature.md",
+        "workspace/docs/规则保底与LLM增召回-全量实施计划.md",
+        "contract_docs/error_codes.yaml"
+      ],
+      "handoff_doc": "workspace/feature_unit_handoff/F-ETL-009.md",
+      "depends_on_features": ["F-ETL-002"],
+      "dod": [
+        "§3 F-ETL-009 DoD 于 门禁缺件全景愿景-分期与Feature.md（至少一种 ETL 码路径）",
+        "其余 ETL_* 映射分期或另开 Feature 须在 decisions_log 写明，避免「标 done=全码多原因」误解",
+        "docs/api/by-feature/F-ETL-009.md",
+        "tests/reasoning 或 tests/web 映射用例",
+        "Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 etl_error_mapping 时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/reasoning/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/error_codes.yaml",
+            "contract_docs/audit_result_schema.json"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-ETL-009.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：F-ETL-009 — details.etl_per_file_errors（≥2 有效子项）展开多条 hard_missing（ETL_EXTRACT_FAILED / ETL_VLM_TIMEOUT / ETL_PAYLOAD_UNREADABLE / 未知码）；首条 details 含完整列表；D-ETL-009；pytest tests/reasoning 54 passed。本 run_id 与当前 reports/ 一致。",
+        "run_id": "eac217e7-54fb-49c3-ad19-8349bd14c39e",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-ETL-009.md"
+      }
+    },
+    {
       "id": "F-WEB-004",
       "module_id": "web",
       "task": "味之轩迭代 M4（web 侧）：zip_import 路径关键词与味之轩材料包目录对齐，补强 document_type_hint",
@@ -1526,6 +1896,308 @@
         "sarif": "reports/topology-gate.sarif",
         "metrics": "reports/metrics/topology-gate-metrics.json",
         "by_feature_doc": "docs/api/by-feature/F-WEB-003.md"
+      }
+    },
+    {
+      "id": "F-ETL-013",
+      "module_id": "etl",
+      "task": "规则+LLM 全量计划·M0：路由/字段召回基线——≥3 黄金包路由真值表（路径/文件→期望 document_type）、unknown/误路由/MISSING_* 与 ETL 错误交叉对照步骤或脚本、基线报告模板与一次试跑归档（可无业务代码变更）",
+      "priority": "P1",
+      "scope_note": "真源：workspace/docs/规则保底与LLM增召回-全量实施计划.md §3 M0、§4 M0。成果路径由 D-xx 钉死（建议 workspace/data/routing-baseline/ 或子模块）；**不含密钥**。为 F-ETL-011「相对 M0 对照表」真源。pytest 非强制，见 quality_gates.tests。",
+      "plan_refs": ["workspace/docs/规则保底与LLM增召回-全量实施计划.md"],
+      "handoff_doc": "workspace/feature_unit_handoff/F-ETL-013.md",
+      "depends_on_features": ["F-ETL-007"],
+      "dod": [
+        "规则保底与LLM增召回-全量实施计划.md §4 M0 三项 checklist 全勾",
+        "docs/api/by-feature/F-ETL-013.md",
+        "decisions_log D-xx（黄金包标识、真值表路径、基线报告路径与版本）",
+        "Topology Gate 证据（标 done 时；纯数据+文档可与 Integrator 约定 evidence 形态）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级（基线/数据集）",
+          "when": "F-ETL-010 开工前须 done",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得将依赖 M0 的后续 Feature 标 done",
+          "suggested_ci": "PR 触及 workspace/data/** 或基线脚本时触发审查（体积与密钥）"
+        },
+        "tests": {
+          "framework": "pytest",
+          "scope": "M0 无强制 pytest；可选 tests/etl 基线用例；以 handoff 清单与一次试跑记录为准",
+          "block_on_fail": false
+        },
+        "lint": { "tool": "ruff", "block_on_fail": false },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": false },
+        "contract_docs_sync": {
+          "must_match_implementation": ["contract_docs/qualification_bundle.schema.json"],
+          "block_on_fail": false
+        },
+        "documentation": { "requirement": "by-feature/F-ETL-013.md + handoff 内文件清单", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免；纯数据交付时 decision_reason 须说明 M0 范围"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：§4 M0 交付收口。W1 黄金包 GOLDEN-WZX/SDT/HT-M0 + packages/golden-*-m0.json；W2 scripts/m0_baseline_bundle_report.py、RUNBOOK.md；W3 templates/M0-baseline-report.md、samples/m0-bundle-report-smoke-2026-03-30.json；W4 by-feature、D-ETL-013-M0、README。pytest tests/etl/test_routing_baseline_truth.py 4 passed；tests/etl 31 passed（2 skipped）。汇通完税证明真值与 zip_import 文件名语义对齐见 RUNBOOK §0。",
+        "run_id": "72ee711b-4557-40ed-9c48-2aa3f9e13936",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-ETL-013.md"
+      }
+    },
+    {
+      "id": "F-ETL-010",
+      "module_id": "etl",
+      "task": "规则+LLM 全量计划·M1+M2：硅基流动等 OpenAI 兼容网关；VLM/Classifier 可配置；**M2** route_strategy/每包调用上限、fill_missing·override 与 optional_context 或 env 策略矩阵；hint_provenance 与 model_id 摘要（可观测）；文档与单测 mock；密钥仅环境变量",
+      "priority": "P1",
+      "scope_note": "真源：workspace/docs/规则保底与LLM增召回-全量实施计划.md §3 M1、**M2**、§4 M1 与 **§4 M2**（M2 已并入本 Feature，无 F-ETL-010b）。须依赖 F-ETL-013（M0）done。vlm_factory、classifier_factory、route_strategy、VLM_INTEGRATION.zh-CN.md。",
+      "plan_refs": [
+        "workspace/docs/规则保底与LLM增召回-全量实施计划.md",
+        "docs/api/VLM_INTEGRATION.zh-CN.md"
+      ],
+      "handoff_doc": "workspace/feature_unit_handoff/F-ETL-010.md",
+      "depends_on_features": ["F-ETL-002", "F-ETL-007", "F-ETL-013"],
+      "dod": [
+        "规则保底与LLM增召回-全量实施计划.md §4 M1 与 §4 M2 checklist 全勾（与 F-ETL-010 合并验收）",
+        "docs/api/by-feature/F-ETL-010.md",
+        "decisions_log D-xx（供应商、模型、降级、**预算与策略矩阵**）",
+        "tests/etl/**；Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 etl vlm/classifier 时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/etl/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": ["contract_docs/error_codes.yaml"],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-ETL-010.md + VLM_INTEGRATION 硅基流动专节", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：前置 F-ETL-013（M0）已 done。M1+M2 已落地（vlm/classifier base_url、硅基流动文档与 siliconflow marker、route_strategy budgets、optional_context 接线、hint_provenance/route_confidence、model_id warnings）；D-ETL-010-M1/M2；by-feature/F-ETL-010.md。tests/etl + web + openclaw_skill 与 reasoning 回归见 handoff 交付报告。",
+        "run_id": "72ee711b-4557-40ed-9c48-2aa3f9e13936",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-ETL-010.md"
+      }
+    },
+    {
+      "id": "F-ETL-011",
+      "module_id": "etl",
+      "task": "规则+LLM 全量计划·M3：Route 多候选生成 + 窄域重排/分类；JSON Schema 校验与回退；黄金包召回前后对照",
+      "priority": "P1",
+      "scope_note": "真源：workspace/docs/规则保底与LLM增召回-全量实施计划.md §3 M3、§4 F-ETL-011。bundle.py、visual_routing、zip_import 协调。依赖 F-ETL-010。",
+      "plan_refs": ["workspace/docs/规则保底与LLM增召回-全量实施计划.md"],
+      "handoff_doc": "workspace/feature_unit_handoff/F-ETL-011.md",
+      "depends_on_features": ["F-ETL-010", "F-ETL-007", "F-ETL-013"],
+      "dod": [
+        "规则保底与LLM增召回-全量实施计划.md §4 M3 / F-ETL-011 DoD",
+        "**相对 F-ETL-013（M0）基线** 的黄金包前后对照表（路径或附件见 by-feature 或 decisions_log）",
+        "docs/api/by-feature/F-ETL-011.md",
+        "decisions_log D-xx（候选生成与模型合成顺序）",
+        "tests/etl/**；Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 etl route 时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/etl/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/qualification_submission.schema.json",
+            "contract_docs/qualification_bundle.schema.json"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-ETL-011.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：前置 F-ETL-010/F-ETL-013 已 done。M3 多候选 route_candidates + route_candidate_rules、classifier_json Draft202012 校验、窄域 allowlist 与 visual 合并、legacy 分类器回退与 warnings；D-ETL-011；by-feature/F-ETL-011.md；M0 对照模板 workspace/data/routing-baseline/reports/F-ETL-011-m0-comparison.md（数值待黄金包跑 m0_baseline_bundle_report 后填）。pytest tests/etl 39 passed（2 skipped）。",
+        "run_id": "018b464c-4a70-4677-8219-07dd9c7188fa",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-ETL-011.md"
+      }
+    },
+    {
+      "id": "F-ETL-012",
+      "module_id": "etl",
+      "task": "规则+LLM 全量计划·M5：云 OCR 优先 + VLM 回退（执照等）；cloud_ocr 接线、缓存键与 bundle 分支全量落地",
+      "priority": "P1",
+      "scope_note": "真源：workspace/docs/规则保底与LLM增召回-全量实施计划.md §3 M5。与 F-ETL-008 执照路径 Integrator 侧联调；depends 见门禁缺件全景 §2.5（F-ETL-010+F-ETL-006）。VLM_INTEGRATION §7。",
+      "plan_refs": [
+        "workspace/docs/规则保底与LLM增召回-全量实施计划.md",
+        "docs/api/VLM_INTEGRATION.zh-CN.md"
+      ],
+      "handoff_doc": "workspace/feature_unit_handoff/F-ETL-012.md",
+      "depends_on_features": ["F-ETL-010", "F-ETL-006"],
+      "dod": [
+        "规则保底与LLM增召回-全量实施计划.md §4 M5 / F-ETL-012 DoD",
+        "**M5 本期 extract 专项范围** 由 decisions_log + handoff 钉死（默认：执照云 OCR 优先 + VLM 回退 + 缓存键；与 **F-ETL-008** 分工）；若扩展至其它 document_type 须 D-xx 列清单，避免与 008 重复实现",
+        "docs/api/by-feature/F-ETL-012.md + VLM_INTEGRATION.zh-CN.md §7 同步",
+        "cloud_ocr 行为与 Stub 文档化",
+        "tests/etl/**；Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 etl cloud_ocr/bundle 时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/etl/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": ["contract_docs/error_codes.yaml"],
+          "block_on_fail": true
+        },
+        "documentation": {
+          "requirement": "by-feature/F-ETL-012.md + VLM_INTEGRATION §7",
+          "block_on_fail": true
+        },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：F-ETL-012 M5 — W1/W2 云 OCR 优先+VLM 回退已在 bundle；W3 ocr_cache namespace（get_cached/set_cached/make_cache_key）、aliyun endpoint + SPECAUDIT_ALIYUN_OCR_CACHE_BUMP、cloud_ocr 桩 unknown；VLM_INTEGRATION §7.1、by-feature、D-ETL-012。pytest tests/etl 48 passed（2 skipped）。",
+        "run_id": "eadb5ffc-3902-48ef-a0eb-392189a6c59a",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-ETL-012.md"
+      }
+    },
+    {
+      "id": "F-WEB-005",
+      "module_id": "web",
+      "task": "规则+LLM 全量计划·M6：per-file document_type_hint / 人工补标通道（前端或 API）；与 qualification_submission 契约一致；鉴权策略由产品定",
+      "priority": "P2",
+      "scope_note": "真源：workspace/docs/规则保底与LLM增召回-全量实施计划.md §3 M6、§4 F-WEB-005。frontend 与/或 openapi。依赖 F-WEB-001；建议 F-WEB-004 后。",
+      "plan_refs": ["workspace/docs/规则保底与LLM增召回-全量实施计划.md"],
+      "handoff_doc": "workspace/feature_unit_handoff/F-WEB-005.md",
+      "depends_on_features": ["F-WEB-001", "F-WEB-004"],
+      "dod": [
+        "规则保底与LLM增召回-全量实施计划.md §4 M6 / F-WEB-005 DoD",
+        "docs/api/by-feature/F-WEB-005.md",
+        "OpenAPI/契约与 handoff 一致",
+        "「审核台 Top-3 + 一键确认」**若本期不做**：须在 by-feature 与 decisions_log **显式 defer**，避免与全量计划 §3 M6 可选项口径冲突",
+        "tests/web/** 或文档化步骤；Topology Gate 证据（标 done 时）"
+      ],
+      "quality_gates": {
+        "gate_trigger": "module_delivery",
+        "responsible_role": "feature-unit",
+        "trigger_scope": {
+          "architect_step": 5,
+          "tier": "module",
+          "label": "模块级",
+          "when": "Feature Unit 交付前",
+          "executor": "feature-unit",
+          "merge_policy": "未通过不得标 done",
+          "suggested_ci": "PR 触及 web/frontend/openapi 时触发"
+        },
+        "tests": { "framework": "pytest", "scope": "tests/web/**", "block_on_fail": true },
+        "lint": { "tool": "ruff", "block_on_fail": true },
+        "typecheck": { "tool": "mypy", "enabled_when": "仓库已配置 mypy", "block_on_fail": true },
+        "contract_docs_sync": {
+          "must_match_implementation": [
+            "contract_docs/qualification_submission.schema.json",
+            "docs/api/openapi.yaml"
+          ],
+          "block_on_fail": true
+        },
+        "documentation": { "requirement": "by-feature/F-WEB-005.md", "block_on_fail": true },
+        "topology_gate": {
+          "level": "module",
+          "block_on_fail": true,
+          "evidence_field": "topology_gate_evidence",
+          "policy": "gate_decision=pass 或 decisions_log 豁免"
+        }
+      },
+      "status": "done",
+      "owner_role": "feature-unit",
+      "topology_gate_status": "pass",
+      "topology_gate_evidence": {
+        "gate_decision": "pass",
+        "policy_version": "topology_assets_pack_20260316_163932",
+        "decision_reason": "Integrator：F-WEB-005 — JSON 路径透传 document_type_hint/source_hint（skill_submission_build 共享）；SkillDocumentItem；OpenAPI + openclaw_skill_surface 0.1.2；D-WEB-005（POV 鉴权、Top-3 defer）。pytest tests/web 12 passed、tests/openclaw_skill 12 passed。",
+        "run_id": "8a070b76-ccee-41b1-a095-f9ea9744670a",
+        "result_json": "reports/topology-gate-result.json",
+        "sarif": "reports/topology-gate.sarif",
+        "metrics": "reports/metrics/topology-gate-metrics.json",
+        "by_feature_doc": "docs/api/by-feature/F-WEB-005.md"
       }
     }
   ]

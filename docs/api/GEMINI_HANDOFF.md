@@ -2,7 +2,7 @@
 
 本文档与 `openapi.yaml`、`frontend-integration.zh-CN.md`、`examples/`、`by-feature/` **一并打包**交付。更新演示约定时同步修改本节与 `frontend-integration.zh-CN.md` §6。
 
-**前端小工具（技术栈、目录 `frontend/`、超时 ≥60s、CORS 端口）**：见 **`GEMINI_FRONTEND_PROMPT.md`**（含可复制首条消息）。
+**前端小工具（技术栈、目录 `frontend/`、超时 ≥60s、CORS 端口）**：见 **`GEMINI_FRONTEND_PROMPT.md`**（含可复制首条消息）。**`frontend/` 增量能力**（批量串行、JSON 导出、`p0_gate` UI 等）见 **`frontend-integration.zh-CN.md` §6.8**。
 
 ## 1. 仓库现状（截至文档编写时的技术事实）
 
@@ -74,4 +74,4 @@
 
 **HTTP（F-WEB-001）**：已在 `src/specaudit/web/` 落地；细节以 `openapi` 与 **`FASTAPI_IMPLEMENTATION_PLAN.md`** 为准。
 
-**前端**：按 **`GEMINI_FRONTEND_PROMPT.md`** 在 **`frontend/`** 生成小工具；联调时注意 **CORS 端口**（与 `src/specaudit/web/app.py` `allow_origins` 一致）与 **请求超时 ≥60s**。
+**前端**：按 **`GEMINI_FRONTEND_PROMPT.md`** 在 **`frontend/`** 生成小工具；联调时注意 **CORS 端口**（与 `src/specaudit/web/app.py` `allow_origins` 一致）与 **请求超时**（≥60s；大 zip 见 **`frontend-integration.zh-CN.md` §6.6～§6.8**）。

@@ -16,6 +16,8 @@ from specaudit.reasoning.models import (
     audit_as_of_from_context,
 )
 
+AuditDepth = Literal["p0_gate", "p1_full"]
+
 
 def _parse_date_loose(s: str) -> date | None:
     s = s.strip()
@@ -59,6 +61,7 @@ def audit_structured_license(
     audit_id: UUID,
     checked_at: datetime,
     optional_context: OptionalContext | None,
+    audit_depth: AuditDepth = "p1_full",
 ) -> AuditResult:
     """对单执照 POV 审核：USCC、类型、有效期、置信度。"""
     as_of = audit_as_of_from_context(optional_context, checked_at)
@@ -89,12 +92,25 @@ def audit_structured_license(
                 field="unified_social_credit_code",
             )
         )
+
+    status, reason = validity_status(lic.valid_until, as_of=as_of)
+    if status == "invalid":
+        hard_missing.append(
+            HardMissingItem(
+                code="MISSING_VALID_UNTIL",
+                message="营业期限缺失或为空",
+                field="valid_until",
+            )
+        )
+    if hard_missing:
         return AuditResult(
             audit_id=audit_id,
             verdict="fail",
             checked_at=checked_at,
             hard_missing=hard_missing,
-            summary_for_operator="营业执照缺少统一社会信用代码，无法通过自动审核。",
+            summary_for_operator=(
+                f"营业执照存在 {len(hard_missing)} 项硬缺失，无法通过自动审核。"
+            ),
         )
 
     if lic.extraction_confidence < 0.5:
@@ -112,22 +128,7 @@ def audit_structured_license(
             summary_for_operator="执照字段抽取置信度偏低，请人工复核扫描质量与识别结果。",
         )
 
-    status, reason = validity_status(lic.valid_until, as_of=as_of)
-    if status == "invalid":
-        hard_missing.append(
-            HardMissingItem(
-                code="MISSING_VALID_UNTIL",
-                message="营业期限缺失或为空",
-                field="valid_until",
-            )
-        )
-        return AuditResult(
-            audit_id=audit_id,
-            verdict="fail",
-            checked_at=checked_at,
-            hard_missing=hard_missing,
-            summary_for_operator="营业执照缺少营业期限信息，无法自动通过。",
-        )
+    # 缺件优先于过期：仅在不存在 valid_until 缺件语义时再判定 unparsed/expired。
     if status == "unparsed":
         return AuditResult(
             audit_id=audit_id,
@@ -143,19 +144,31 @@ def audit_structured_license(
             summary_for_operator="营业期限无法解析为日期或标准表述，请人工核对。",
         )
     if status == "expired":
+        # F-RSN-010：门禁下缺件仍 fail；过期降为 warning，不单独因过期判 fail。
+        sev: Literal["error", "warning"] = (
+            "warning" if audit_depth == "p0_gate" else "error"
+        )
         rule_violations.append(
             RuleViolation(
                 rule_id="PLAN-3.2-G2",
                 message=reason or "营业执照已过期",
-                severity="error",
+                severity=sev,
             )
+        )
+        sub_verdict: Literal["fail", "needs_manual_review"] = (
+            "needs_manual_review" if sev == "warning" else "fail"
+        )
+        summary_op = (
+            "营业执照已超出有效期（相对审核基准日）；门禁模式下记为待复核（warning）。"
+            if sev == "warning"
+            else "营业执照已超出有效期（相对审核基准日）。"
         )
         return AuditResult(
             audit_id=audit_id,
-            verdict="fail",
+            verdict=sub_verdict,
             checked_at=checked_at,
             rule_violations=rule_violations,
-            summary_for_operator="营业执照已超出有效期（相对审核基准日）。",
+            summary_for_operator=summary_op,
         )
 
     # pass

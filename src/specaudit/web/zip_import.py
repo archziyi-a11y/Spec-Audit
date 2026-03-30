@@ -23,6 +23,36 @@ PathPayloadResolver = Callable[[dict[str, Any]], bytes | None]
 def _guess_document_type_hint(normalized_path: str) -> str | None:
     path = normalized_path.lower()
     file_name = normalized_path.rsplit("/", 1)[-1]
+    # 同一文件夹内可能并列「执照 / 租赁 / 产权」多类 PDF；
+    # 常见「营业执照+实际经营地租赁合同」类组合目录，仅靠路径会单一误标；
+    # 文件名信号优先于路径。
+    if "产权证明" in file_name or "产权证" in file_name or "不动产权" in file_name:
+        return "property_rights"
+    if "租赁合同" in file_name or "租赁协议" in file_name:
+        return "lease_contract"
+    # 汇通等：「营业执照+身份证信息」合并扫描件，勿标成 business_license。
+    if (
+        "身份证信息" in file_name
+        or ("身份证" in file_name and "营业执照" in file_name)
+    ):
+        return "id_card"
+    # 味之轩等：与执照同目录的「基本存款账户信息」勿标 business_license；
+    # hint 须落在 DOCUMENT_TYPE_IDS。
+    if "基本存款账户" in file_name or "开户许可证" in file_name:
+        return "other"
+    if "营业执照" in file_name:
+        return "business_license"
+    # 组合目录（如「营业执照+实际经营地租赁合同」）同时含「营业执照」与租赁语义；
+    # 必须先于下方「营业执照」路径规则，否则整目录被标成 business_license。
+    if (
+        "租赁合同" in normalized_path
+        or "实际经营地" in normalized_path
+        or "经营地租赁" in normalized_path
+        or "租房合同" in normalized_path
+        or "租房付款" in normalized_path
+        or "租房缴费" in normalized_path
+    ):
+        return "lease_contract"
     if (
         "营业执照" in normalized_path
         or "business_license" in path
@@ -52,6 +82,9 @@ def _guess_document_type_hint(normalized_path: str) -> str | None:
         or "资产负债表" in normalized_path
     ):
         return "financial_statement"
+    # 味之轩等：独立「动物检疫证明」目录；catalog 无专项类型时用 other 便于走通用抽取。
+    if "动物检疫" in normalized_path or "检疫证明" in normalized_path:
+        return "other"
     if (
         "完税证明" in file_name
         or "tax_payment" in path
@@ -69,6 +102,13 @@ def _guess_document_type_hint(normalized_path: str) -> str | None:
         or "invoicing" in path
     ):
         return "tax_invoicing_limit_screenshot"
+    # 须在广义「交易」之前：路径含「交易信息」时否则会误标为 transaction_chain。
+    if (
+        "系统子账号" in normalized_path
+        or "子账号" in normalized_path
+        or "subaccount" in path
+    ):
+        return "system_subaccount_evidence"
     if (
         "交易" in normalized_path
         or "transaction" in path

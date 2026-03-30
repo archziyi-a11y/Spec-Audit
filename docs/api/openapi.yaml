@@ -9,7 +9,7 @@ info:
     - 材料包（若走 bundle 全流程）：`qualification_submission.schema.json`
     - 可选上下文：`optional_context_schema.json`（含 `four_flows_strictness` 等）
     - POV 小工具：`multipart/form-data` + 字段 `archive`（材料包 zip）；详见 `docs/api/GEMINI_HANDOFF.md` §5
-  version: 0.2.3-draft
+  version: 0.2.4-draft
   contact:
     name: SpecAudit Integrator
 
@@ -32,7 +32,7 @@ paths:
         **POV 小工具（推荐）**：`multipart/form-data`，字段 **`archive`** = 材料包 **`.zip`**（解压后目录结构须与 `workspace/data` 下样例包约定一致，见 `GEMINI_HANDOFF.md`）。
         可选字段：`optional_context`（JSON 字符串，与 `optional_context_schema.json` 一致）、`locale`。
 
-        **JSON 客户端**：与 `openclaw_skill_surface.yaml` → `entry.request` 同构（`documents` + 可选 `locale` + 可选 `optional_context`）。
+        **JSON 客户端**：与 `openclaw_skill_surface.yaml` → `entry.request` 同构（`documents` + 可选 per-file `document_type_hint` / `source_hint` + 可选 `locale` + 可选 `optional_context`）。
 
         响应：`audit_result` 与 `skill_error` **互斥**（与 surface `validation.exactly_one_of` 一致）。
         解压失败、非法 zip、缺字段等 → `skill_error`；解压后 ETL 失败 → 管线 `etl_error`→Reasoning→`audit_result`（见 `frontend-integration.zh-CN.md` 第 6.5 节）。
@@ -80,6 +80,14 @@ paths:
                     audit_as_of_date: "2026-03-25"
                     channel: "pov-demo"
                     four_flows_strictness: strict
+              withPerFileHints:
+                summary: per-file hint（对齐 qualification_submission.files[]；F-WEB-005）
+                value:
+                  documents:
+                    - kind: image
+                      payload_ref: "inline://demo"
+                      document_type_hint: "business_license"
+                      source_hint: "operator-ui"
       responses:
         "200":
           description: 成功返回业务审核结果 **或** 编排层 skill_error（二者互斥）
@@ -185,6 +193,7 @@ components:
     SkillDocumentItem:
       type: object
       required: [kind, payload_ref]
+      description: 与 qualification_submission.schema.json 的 files[] 项对齐（kind 子集为 POV 支持的 image/pdf_page）
       properties:
         kind:
           type: string
@@ -192,6 +201,12 @@ components:
         payload_ref:
           type: string
           description: URL、base64、OpenClaw 媒体句柄或内联引用 — POV 实现须固定一种并文档化
+        document_type_hint:
+          type: string
+          description: 可选；与 rule_catalog document_type 建议一致，进入 ETL Route（见 F-WEB-005）
+        source_hint:
+          type: string
+          description: 可选；未传时服务端默认 `json` 表示来自本 JSON 端点
 
     OptionalContext:
       type: object
@@ -247,6 +262,7 @@ components:
           format: date-time
         hard_missing:
           type: array
+          description: 零或多项；ETL 失败路径在 error_envelope.details.etl_per_file_errors 聚合多条子诊断时可对应多项（F-ETL-009）
           items:
             $ref: "#/components/schemas/HardMissingItem"
         rule_violations:
@@ -273,6 +289,7 @@ components:
         details:
           type: object
           additionalProperties: true
+          description: 可选结构化信息；若来自 ETL 映射，首条 hard_missing 可能含 etl_per_file_errors（多文件子诊断列表，与 audit_result_schema.json 一致）
 
     RuleViolationItem:
       type: object
@@ -290,7 +307,7 @@ components:
 
     ErrorEnvelope:
       type: object
-      description: 对齐 `error_envelope.schema.json`
+      description: 对齐 `error_envelope.schema.json`；details 可含 etl_per_file_errors（多文件子诊断，见 error_codes.yaml / F-ETL-009）
       required: [code, message]
       properties:
         code:
@@ -300,6 +317,7 @@ components:
         details:
           type: object
           additionalProperties: true
+          description: 可选；多文件失败时可含 etl_per_file_errors（list，见 F-ETL-009）
 
     QualificationSubmission:
       type: object

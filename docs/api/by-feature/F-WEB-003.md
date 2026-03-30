@@ -17,6 +17,7 @@
 ## Contract
 
 - 与 `openapi.yaml`、`frontend-integration.zh-CN.md` 一致；仅 web 编排与文档。
+- **前端 POV（2026-03-30）**：`frontend/` 支持单次与 **多 zip 串行批量**、**`audit_depth` 粗筛（p0_gate）**、**JSON 导出**（单次与合并报告）；登记见 **`docs/api/frontend-integration.zh-CN.md` §6.8**。
 
 ## Test Plan
 

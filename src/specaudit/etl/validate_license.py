@@ -119,3 +119,63 @@ def validate_business_license(data: dict[str, Any]) -> None:
         val = data.get(key)
         if val is not None and not isinstance(val, str):
             raise BusinessLicenseValidationError(f"{key} must be string when present")
+
+
+def _normalize_chinese_date_fragment_to_iso(s: str) -> str:
+    """将常见日期片段转为 YYYY-MM-DD；无法识别则返回空串。"""
+    s = s.strip()
+    if not s:
+        return ""
+    m = re.match(r"^(\d{4})年(\d{1,2})月(\d{1,2})日?$", s)
+    if m:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        return f"{y:04d}-{mo:02d}-{d:02d}"
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        return s[:10]
+    m2 = re.match(r"^(\d{4})(\d{2})(\d{2})$", s)
+    if m2:
+        return f"{m2.group(1)}-{m2.group(2)}-{m2.group(3)}"
+    return ""
+
+
+def extract_valid_until_for_license_rules(raw: str) -> str:
+    """
+    将云 OCR/VLM 返回的营业期限原文收敛为与 `license_rules.validity_status`
+    一致的口径（F-ETL-008）：长期语义、日期范围取期满端、中文日期转 ISO。
+
+    若无法安全收敛则返回去首尾空白后的原文，避免误删可人工复核的信息。
+    """
+    if not isinstance(raw, str):
+        return ""
+    original = raw.strip()
+    if not original:
+        return ""
+    t = original
+    if "无固定期限" in t:
+        return "无固定期限"
+    if "长期" in t or t.lower() in ("long", "permanent"):
+        return "长期"
+    for sep in ("至", "到", "－", "—", "~"):
+        if sep in t:
+            tail = t.split(sep)[-1].strip()
+            if tail:
+                t = tail
+                break
+    if "无固定期限" in t:
+        return "无固定期限"
+    if "长期" in t:
+        return "长期"
+    iso = _normalize_chinese_date_fragment_to_iso(t)
+    if iso:
+        return iso
+    return original
+
+
+def finalize_business_license_structured(structured: dict[str, Any]) -> None:
+    """执照抽取成功后就地规范化 ``valid_until``（bundle / 单文件入口共用）。"""
+    if structured.get("document_type") != "business_license":
+        return
+    vu = structured.get("valid_until")
+    if not isinstance(vu, str) or not vu.strip():
+        return
+    structured["valid_until"] = extract_valid_until_for_license_rules(vu)

@@ -12,6 +12,8 @@ class SkillDocumentItem(BaseModel):
 
     kind: Literal["image", "pdf_page"]
     payload_ref: str
+    document_type_hint: str | None = None
+    source_hint: str | None = None
 
 
 class SkillAuditRequest(BaseModel):

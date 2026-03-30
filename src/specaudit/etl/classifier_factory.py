@@ -22,6 +22,16 @@ def _classifier_api_key() -> str | None:
     )
 
 
+def _classifier_base_url() -> str:
+    """分类器 Base：专用 > 通用 OpenAI > 硅基流动别名 > 官方默认。"""
+    return (
+        os.environ.get("SPECAUDIT_CLASSIFIER_OPENAI_BASE_URL")
+        or os.environ.get("SPECAUDIT_OPENAI_BASE_URL")
+        or os.environ.get("SPECAUDIT_SILICONFLOW_BASE_URL")
+        or "https://api.openai.com/v1"
+    )
+
+
 def build_document_classifier_from_env() -> DocumentTypeClassifier:
     """
     - ``SPECAUDIT_CLASSIFIER_ENABLED`` 为真且存在 API Key：返回
@@ -40,10 +50,7 @@ def build_document_classifier_from_env() -> DocumentTypeClassifier:
 
     from specaudit.etl.classifier_openai import OpenAiDocumentClassifier
 
-    base = os.environ.get(
-        "SPECAUDIT_CLASSIFIER_OPENAI_BASE_URL",
-        os.environ.get("SPECAUDIT_OPENAI_BASE_URL", "https://api.openai.com/v1"),
-    )
+    base = _classifier_base_url()
     model = os.environ.get("SPECAUDIT_CLASSIFIER_MODEL", "gpt-4o-mini")
     timeout_s = float(os.environ.get("SPECAUDIT_CLASSIFIER_TIMEOUT_SECONDS", "60"))
     return OpenAiDocumentClassifier(

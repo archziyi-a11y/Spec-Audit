@@ -78,6 +78,7 @@
 ### 6.6 超时与重试
 
 - 建议 UI 请求超时 **≥ 60 秒**（VLM/ETL 可能较慢）；可提示用户重试；精确值以运行环境为准。
+- **大材料包**：仓库内 `frontend/` 将单次与批量每包请求超时设为 **600 秒（10 分钟）** 量级，与 CLI/`httpx` 长作业对齐；若缩短超时，须在联调说明中写明。
 
 ### 6.7 核对清单
 
@@ -85,4 +86,18 @@
 - [x] **主路径**：**单步** `multipart` + 字段 **`archive`**（`.zip`），见 `openapi.yaml`
 - [x] **材料包格式**：与 **`workspace/data`** 样例一致（见 §6.3）
 - [x] **错误**：`skill_error` vs `audit_result`（含 ETL 语义），见 §6.5
-- [x] 超时：**建议 ≥ 60s** 量级的用户提示
+- [x] 超时：**建议 ≥ 60s** 量级的用户提示（大 zip 见 §6.6 补充）
+- [x] **可选**：批量串行、JSON 导出、`audit_depth` 粗筛 UI（见 §6.8）
+
+### 6.8 仓库内 `frontend/` 能力登记（2026-03-30）
+
+以下在 **不修改 OpenAPI 语义** 的前提下增强 POV 小工具；分发前端 Agent 时与 §1～§3 一并阅读。**面向客户/业务方的平实说明**（审核深度、四流严格/宽松/仅记录、基准日等）：**`frontend/README.zh-CN.md`**。
+
+| 能力 | 说明 |
+|------|------|
+| **审核深度** | 下拉映射 `optional_context.audit_depth`：`p1_full`（默认）/ `p0_gate`（仅门禁，不跑 Reasoning 阶段 2 全量规则；ETL 仍全量）。页内有可读说明与外链帮助页。 |
+| **单次耗时** | 展示本轮请求耗时（含上传、ETL、推理），便于与 `p0_gate` / `p1_full` 对照。 |
+| **批量串行** | 第二个文件框 **多选 `.zip`** → **按顺序**逐个 `POST`（每包同一套 `optional_context`）。**无服务端队列**：关闭页签即丢失进度。 |
+| **导出 JSON** | 单次成功：`audit_result` 可下载；单次 `skill_error` 可下载。批量：每行 **JSON** 下载该包完整响应体；全部完成后 **合并报告**（`export_kind: specaudit-batch-audit-report`，含 `items[]` 与 `audit_depth` 等元数据）。导出文件为 UTF-8 JSON，**非** OpenAPI 响应原样包装时带 `export_kind` / `file_name` / `duration_ms` 等归档字段。 |
+
+**辅助脚本（非前端）**：`scripts/post_audit_zip_http.py` 用于对已启动的 `serve_web` 做 multipart 烟测；`scripts/inspect_bundle_from_zip.py` 落盘须用 **`--out`** 写 UTF-8，见 **`workspace/decisions_log.md` D-OPS-001**。

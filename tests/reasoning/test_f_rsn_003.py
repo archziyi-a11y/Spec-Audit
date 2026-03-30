@@ -46,6 +46,7 @@ def test_f_rsn_003_coverage_signal_is_accepted_and_respected() -> None:
             "qualification_bundle": bundle,
             "optional_context": {
                 "audit_as_of_date": "2026-03-25",
+                "audit_depth": "p1_full",
                 "enable_package_coverage": True,
                 "coverage_profile": "p0_screening",
                 "short_circuit_on_p0_hard_missing": True,

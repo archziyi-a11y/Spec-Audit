@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import Any
-from uuid import uuid4
 
 from pydantic import ValidationError
 
@@ -11,28 +10,15 @@ from specaudit.etl import extract_qualification_bundle
 from specaudit.openclaw_skill.errors import skill_error
 from specaudit.openclaw_skill.skill_request import SkillAuditRequest
 from specaudit.reasoning import audit_from_reasoning_input
+from specaudit.skill_submission_build import (
+    build_qualification_submission_from_skill_documents,
+)
 
 
 def _json_request_to_submission(
     payload: SkillAuditRequest,
 ) -> tuple[dict[str, Any], dict[str, bytes]]:
-    in_memory_payloads: dict[str, bytes] = {}
-    files: list[dict[str, Any]] = []
-    for idx, doc in enumerate(payload.documents):
-        file_id = f"json-{idx + 1}"
-        files.append(
-            {
-                "file_id": file_id,
-                "kind": doc.kind,
-                "payload_ref": doc.payload_ref,
-                "source_hint": "json",
-            }
-        )
-        if doc.payload_ref.startswith("inline://"):
-            in_memory_payloads[file_id] = doc.payload_ref.removeprefix("inline://").encode(
-                "utf-8"
-            )
-    return {"submission_id": str(uuid4()), "files": files}, in_memory_payloads
+    return build_qualification_submission_from_skill_documents(payload.documents)
 
 
 def audit_agent_qualifications(
@@ -64,8 +50,17 @@ def audit_agent_qualifications(
     def _resolver(file_entry: dict[str, Any]) -> bytes | None:
         return in_memory_payloads.get(file_entry["file_id"])
 
+    oc_dump = (
+        request_model.optional_context.model_dump(exclude_none=True)
+        if request_model.optional_context
+        else None
+    )
     try:
-        bundle = extract_qualification_bundle(submission, resolve_payload=_resolver)
+        bundle = extract_qualification_bundle(
+            submission,
+            resolve_payload=_resolver,
+            optional_context=oc_dump,
+        )
     except Exception as exc:  # noqa: BLE001 — 编排级失败
         return skill_error(
             "SKL_INTERNAL",

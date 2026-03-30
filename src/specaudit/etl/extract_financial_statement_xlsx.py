@@ -4,13 +4,16 @@ import io
 import os
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from specaudit.etl.error_envelope import build_error_envelope
 from specaudit.etl.xlsx_render import render_xlsx_like_table_png, values_to_grid
 
 # error_codes.yaml
 CODE_EXTRACT_FAILED = "ETL_EXTRACT_FAILED"
+
+if TYPE_CHECKING:
+    from specaudit.etl.submission_budget import SubmissionCallBudget
 
 
 @dataclass(frozen=True)
@@ -127,6 +130,7 @@ def parse_financial_statement_xlsx(
     *,
     source_hint: str | None = None,
     vlm: Any | None = None,
+    vlm_budget: SubmissionCallBudget | None = None,
 ) -> FinancialStatementXlsxParse | dict[str, Any]:
     """
     F-ETL-004：financial_statement + kind=xlsx 的结构化解析。
@@ -202,20 +206,34 @@ def parse_financial_statement_xlsx(
     if conf < 0.6 and _truthy("SPECAUDIT_XLSX_VLM_FALLBACK_ENABLED"):
         extract_fn = getattr(vlm, "extract_document_structured", None)
         if callable(extract_fn):
-            title = f"{source_hint or ''} / {sheet_title}"
-            png = render_xlsx_like_table_png(grid, title=title)
-            try:
-                vlm_struct = extract_fn("financial_statement", png, mime="image/png")
-                if isinstance(vlm_struct, dict) and vlm_struct:
-                    warnings.append("xlsx_fallback:vlm_used")
-                    ec_raw = vlm_struct.get("extraction_confidence", 0.4) or 0.4
-                    return FinancialStatementXlsxParse(
-                        structured=vlm_struct,
-                        confidence=float(ec_raw),
-                        warnings=warnings,
+            from specaudit.etl.vlm import StubVlmExtractor
+
+            skip_vlm = False
+            if (
+                vlm is not None
+                and not isinstance(vlm, StubVlmExtractor)
+                and vlm_budget is not None
+                and not vlm_budget.try_begin_vlm_call()
+            ):
+                warnings.append("route_budget_exhausted:vlm")
+                skip_vlm = True
+            if not skip_vlm:
+                title = f"{source_hint or ''} / {sheet_title}"
+                png = render_xlsx_like_table_png(grid, title=title)
+                try:
+                    vlm_struct = extract_fn(
+                        "financial_statement", png, mime="image/png"
                     )
-            except Exception as exc:  # noqa: BLE001
-                warnings.append(f"xlsx_fallback:vlm_failed:{type(exc).__name__}")
+                    if isinstance(vlm_struct, dict) and vlm_struct:
+                        warnings.append("xlsx_fallback:vlm_used")
+                        ec_raw = vlm_struct.get("extraction_confidence", 0.4) or 0.4
+                        return FinancialStatementXlsxParse(
+                            structured=vlm_struct,
+                            confidence=float(ec_raw),
+                            warnings=warnings,
+                        )
+                except Exception as exc:  # noqa: BLE001
+                    warnings.append(f"xlsx_fallback:vlm_failed:{type(exc).__name__}")
 
     return FinancialStatementXlsxParse(
         structured=structured,

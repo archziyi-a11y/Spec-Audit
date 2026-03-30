@@ -53,6 +53,9 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+  "siliconflow: 真机 OpenAI 兼容网关联调（默认跳过，需 pytest -m siliconflow）",
+]
 # 避免误收集仓库内其它树（如 topology 资产副本、模板目录）下的测试；请使用 `pytest tests` 而非无边界 `pytest .`
 norecursedirs = [
   ".git",

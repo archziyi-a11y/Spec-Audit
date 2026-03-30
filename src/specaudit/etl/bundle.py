@@ -17,7 +17,12 @@ from dataclasses import dataclass
 from typing import Any, Callable, Literal
 
 from specaudit.etl.catalog import DOCUMENT_TYPE_IDS
-from specaudit.etl.cloud_ocr import get_cloud_ocr_client, get_general_ocr_client
+from specaudit.etl.cloud_ocr import (
+    general_ocr_cache_namespace,
+    get_cloud_ocr_client,
+    get_general_ocr_client,
+    structured_ocr_cache_namespace,
+)
 from specaudit.etl.error_envelope import build_error_envelope
 from specaudit.etl.extract_financial_statement_xlsx import (
     FinancialStatementXlsxParse,
@@ -26,8 +31,17 @@ from specaudit.etl.extract_financial_statement_xlsx import (
 from specaudit.etl.extract_license import extract_business_license
 from specaudit.etl.media import prepare_image_for_multimodal, rasterize_for_vlm
 from specaudit.etl.ocr_cache import get_cached, set_cached
+from specaudit.etl.route_candidates import (
+    build_classifier_allowlist,
+    sibling_entries_for_payload,
+)
 from specaudit.etl.route_strategy import get_route_strategy
 from specaudit.etl.sniff import effective_kind_for_vlm
+from specaudit.etl.submission_budget import (
+    SubmissionCallBudget,
+    format_model_meta_warning,
+)
+from specaudit.etl.validate_license import finalize_business_license_structured
 from specaudit.etl.visual_routing import merge_target_type_with_visual_route
 from specaudit.etl.vlm import (
     StubVlmExtractor,
@@ -66,6 +80,54 @@ def _is_error_envelope(obj: dict[str, Any]) -> bool:
     return "code" in obj and "message" in obj
 
 
+def _submission_budget_from_strategy(strategy: dict[str, Any]) -> SubmissionCallBudget:
+    raw = strategy.get("budgets") or {}
+
+    def _cap(key: str) -> int | None:
+        v = raw.get(key)
+        if v is None:
+            return None
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            return None
+        if n < 0:
+            return None
+        return n
+
+    return SubmissionCallBudget(
+        max_classifier=_cap("max_classifier_calls_per_submission"),
+        max_vlm=_cap("max_vlm_calls_per_submission"),
+    )
+
+
+def _routing_prefs_from_optional_context(
+    ctx: dict[str, Any] | None,
+) -> tuple[str | None, float | None]:
+    if not ctx:
+        return None, None
+    mode_raw = ctx.get("visual_classifier_mode")
+    mode: str | None = None
+    if isinstance(mode_raw, str):
+        m = mode_raw.strip().lower()
+        if m in ("fill_missing", "override"):
+            mode = m
+    mc_raw = ctx.get("visual_classifier_min_confidence")
+    mc: float | None = None
+    if isinstance(mc_raw, bool):
+        mc = None
+    elif isinstance(mc_raw, (int, float)):
+        mc = float(mc_raw)
+        if mc < 0 or mc > 1:
+            mc = None
+    return mode, mc
+
+
+def _finalize_record_route_fields(rec: dict[str, Any], route: RouteResult) -> None:
+    rec["hint_provenance"] = route.hint_provenance
+    rec["route_confidence"] = route.route_confidence
+
+
 @dataclass(frozen=True)
 class RouteResult:
     file_id: str
@@ -91,7 +153,15 @@ def _guess_document_type_from_general_text(
         return None, 0.0, ["generic_ocr_empty_text"]
 
     # 过于严格会误杀，所以先只做“包含关键字”的宽松判断
-    if any(k in t for k in ("营业执照", "统一社会信用代码", "社会信用代码")):
+    if any(
+        k in t
+        for k in (
+            "营业执照",
+            "统一社会信用代码",
+            "社会信用代码",
+            "营业期限",
+        )
+    ):
         return (
             "business_license",
             matched_conf,
@@ -119,6 +189,10 @@ def _route_one_file(
     effective_kind: str,
     normalized_hint: str | None,
     kind_warnings: list[str],
+    budget: SubmissionCallBudget | None = None,
+    classifier_mode: str | None = None,
+    classifier_min_confidence: float | None = None,
+    all_submission_files: list[dict[str, Any]] | None = None,
 ) -> RouteResult:
     strategy = get_route_strategy()
 
@@ -134,13 +208,14 @@ def _route_one_file(
             png_bl, err = rasterize_for_vlm(effective_kind, payload)
             if err is None and png_bl is not None:
                 stage = "route_generic_ocr_text"
-                hit, cached_text = get_cached(stage, payload)
+                ns = general_ocr_cache_namespace(ocr)
+                hit, cached_text = get_cached(stage, payload, namespace=ns)
                 if hit:
                     text = cached_text
                     warnings.append("generic_ocr_cache_hit")
                 else:
                     text = ocr.extract_general_text(png_bl)
-                    set_cached(stage, payload, text)
+                    set_cached(stage, payload, text, namespace=ns)
                 if isinstance(text, str) and text.strip():
                     matched_conf = float(
                         strategy["generic_ocr_hint_optional"][
@@ -162,8 +237,27 @@ def _route_one_file(
         else:
             warnings.append("generic_ocr_skipped")
 
-    # Step 2: 视觉分类器（可选）与路径 hint 合并
-    merged, ws = merge_target_type_with_visual_route(resolved, effective_kind, payload)
+    pr = file_entry.get("payload_ref")
+    payload_ref_s = pr if isinstance(pr, str) else None
+    sibs = sibling_entries_for_payload(all_submission_files, payload_ref_s)
+    allow, cand_ws = build_classifier_allowlist(
+        normalized_path_hint=resolved,
+        payload_ref=payload_ref_s,
+        sibling_entries=sibs,
+        strategy=strategy,
+    )
+
+    # Step 2: 视觉分类器（可选）与路径 hint 合并（窄域 allowlist：F-ETL-011）
+    merged, ws = merge_target_type_with_visual_route(
+        resolved,
+        effective_kind,
+        payload,
+        classifier_mode=classifier_mode,
+        min_confidence=classifier_min_confidence,
+        budget=budget,
+        allowed_document_types=allow,
+        route_candidate_warnings=cand_ws,
+    )
     warnings.extend(ws)
     if merged is not None and merged != resolved:
         resolved = merged
@@ -193,8 +287,13 @@ def _route_one_file(
 
 
 def _extract_by_route(
-    route: RouteResult, *, payload: bytes, vlm: VlmExtractor | None
+    route: RouteResult,
+    *,
+    payload: bytes,
+    vlm: VlmExtractor | None,
+    vlm_budget: SubmissionCallBudget | None = None,
 ) -> dict[str, Any]:
+    """按 Route 结果抽取单文件。执照：云 OCR → 否则 VLM；F-ETL-008 统一规范化期限。"""
     file_id = route.file_id
     effective_kind = route.effective_kind
     target_type = route.resolved_document_type
@@ -207,36 +306,47 @@ def _extract_by_route(
             png_bl, err_bl = rasterize_for_vlm(effective_kind, payload)
             if err_bl is None and png_bl is not None:
                 stage = "structured_ocr_business_license"
-                hit, cached = get_cached(stage, payload)
+                ns = structured_ocr_cache_namespace(ocr)
+                hit, cached = get_cached(stage, payload, namespace=ns)
                 if hit:
                     aliyun = cached
                 else:
                     aliyun = ocr.extract_business_license(png_bl)
-                    set_cached(stage, payload, aliyun)
+                    set_cached(stage, payload, aliyun, namespace=ns)
 
                 if aliyun:
+                    finalize_business_license_structured(aliyun)
                     w = list(kind_warnings)
                     w.append("primary_extractor:aliyun_ocr")
-                    return {
+                    rec = {
                         "file_id": file_id,
                         "document_type": "business_license",
                         "structured": aliyun,
                         "warnings": w if w else [],
                     }
+                    _finalize_record_route_fields(rec, route)
+                    return rec
                 fallback_warnings.append("aliyun_ocr_empty_fallback_vlm")
             else:
                 fallback_warnings.append("aliyun_ocr_rasterize_failed_fallback_vlm")
         elif ocr is None:
             fallback_warnings.append("aliyun_ocr_unavailable_fallback_vlm")
 
-        out = extract_business_license(kind=effective_kind, payload=payload, vlm=vlm)
+        out = extract_business_license(
+            kind=effective_kind,
+            payload=payload,
+            vlm=vlm,
+            vlm_budget=vlm_budget,
+        )
         if _is_error_envelope(out):
             return _failed_record(
                 file_id,
                 out,
                 extra_warnings=[*kind_warnings, *fallback_warnings],
+                route=route,
             )
 
+        finalize_business_license_structured(out)
         rec = {
             "file_id": file_id,
             "document_type": "business_license",
@@ -245,8 +355,14 @@ def _extract_by_route(
         warnings = [*kind_warnings, *fallback_warnings]
         if fallback_warnings:
             warnings.append("primary_extractor:vlm_fallback")
+        if not isinstance(vlm, StubVlmExtractor):
+            from specaudit.etl.vlm_openai import OpenAiVisionExtractor
+
+            if isinstance(vlm, OpenAiVisionExtractor):
+                warnings.append(format_model_meta_warning("vlm", vlm.model_id))
         if warnings:
             rec["warnings"] = warnings
+        _finalize_record_route_fields(rec, route)
         return rec
 
     if target_type == "financial_statement" and effective_kind == "xlsx":
@@ -254,6 +370,7 @@ def _extract_by_route(
             payload,
             source_hint=route.source_hint,
             vlm=vlm,
+            vlm_budget=vlm_budget,
         )
         if isinstance(parsed, dict) and _is_error_envelope(parsed):
             return _failed_record(
@@ -261,6 +378,7 @@ def _extract_by_route(
                 parsed,
                 extra_warnings=kind_warnings,
                 preserve_document_type="financial_statement",
+                route=route,
             )
         assert isinstance(parsed, FinancialStatementXlsxParse)
         w = list(kind_warnings)
@@ -273,6 +391,7 @@ def _extract_by_route(
         }
         if w:
             rec["warnings"] = w
+        _finalize_record_route_fields(rec, route)
         return rec
 
     if target_type in ("id_card", "property_rights"):
@@ -281,7 +400,8 @@ def _extract_by_route(
             png_ocr, err_ocr = rasterize_for_vlm(effective_kind, payload)
             if err_ocr is None and png_ocr is not None:
                 stage = f"structured_ocr:{target_type}"
-                hit, cached = get_cached(stage, payload)
+                ns = structured_ocr_cache_namespace(ocr)
+                hit, cached = get_cached(stage, payload, namespace=ns)
                 if hit:
                     structured = cached
                 else:
@@ -290,17 +410,19 @@ def _extract_by_route(
                         if target_type == "id_card"
                         else ocr.extract_property_rights(png_ocr)
                     )
-                    set_cached(stage, payload, structured)
+                    set_cached(stage, payload, structured, namespace=ns)
 
                 if structured:
                     w = list(kind_warnings)
                     w.append("primary_extractor:aliyun_ocr")
-                    return {
+                    rec = {
                         "file_id": file_id,
                         "document_type": target_type,
                         "structured": structured,
                         "warnings": w if w else [],
                     }
+                    _finalize_record_route_fields(rec, route)
+                    return rec
 
     if target_type in ("unknown", "other"):
         rec = {
@@ -312,6 +434,7 @@ def _extract_by_route(
         }
         if kind_warnings:
             rec["warnings"] = kind_warnings
+        _finalize_record_route_fields(rec, route)
         return rec
 
     # 其余登记类型：OpenAiVisionExtractor 可走多文档 VLM；否则占位
@@ -334,6 +457,22 @@ def _extract_by_route(
             }
             if kind_warnings:
                 rec["warnings"] = kind_warnings
+            _finalize_record_route_fields(rec, route)
+            return rec
+
+        if vlm_budget is not None and not vlm_budget.try_begin_vlm_call():
+            w = list(kind_warnings)
+            w.append("route_budget_exhausted:vlm")
+            rec = {
+                "file_id": file_id,
+                "document_type": target_type,
+                "structured": _stub_structured(
+                    target_type,
+                    extraction_confidence=route.route_confidence,
+                ),
+                "warnings": w,
+            }
+            _finalize_record_route_fields(rec, route)
             return rec
 
         png, err = rasterize_for_vlm(effective_kind, payload)
@@ -343,6 +482,7 @@ def _extract_by_route(
                 err,
                 extra_warnings=kind_warnings,
                 preserve_document_type=target_type,
+                route=route,
             )
         assert png is not None
         mm_image, mm_mime, mm_warnings = prepare_image_for_multimodal(png)
@@ -359,6 +499,7 @@ def _extract_by_route(
                 ),
                 extra_warnings=kind_warnings,
                 preserve_document_type=target_type,
+                route=route,
             )
         except VlmRefusedError as exc:
             return _failed_record(
@@ -370,6 +511,7 @@ def _extract_by_route(
                 ),
                 extra_warnings=kind_warnings,
                 preserve_document_type=target_type,
+                route=route,
             )
         except Exception as exc:  # noqa: BLE001
             return _failed_record(
@@ -381,15 +523,22 @@ def _extract_by_route(
                 ),
                 extra_warnings=kind_warnings,
                 preserve_document_type=target_type,
+                route=route,
             )
 
+        w = list(kind_warnings)
+        from specaudit.etl.vlm_openai import OpenAiVisionExtractor
+
+        if isinstance(vlm, OpenAiVisionExtractor):
+            w.append(format_model_meta_warning("vlm", vlm.model_id))
         rec = {
             "file_id": file_id,
             "document_type": target_type,
             "structured": structured,
         }
-        if kind_warnings:
-            rec["warnings"] = kind_warnings
+        if w:
+            rec["warnings"] = w
+        _finalize_record_route_fields(rec, route)
         return rec
 
     # 无视觉模型时直接占位
@@ -402,6 +551,7 @@ def _extract_by_route(
     }
     if kind_warnings:
         rec["warnings"] = kind_warnings
+    _finalize_record_route_fields(rec, route)
     return rec
 
 
@@ -410,6 +560,7 @@ def extract_qualification_bundle(
     *,
     resolve_payload: PayloadResolver,
     vlm: VlmExtractor | None = None,
+    optional_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     将材料包描述转为 qualification_bundle（extractions 与 files 顺序一致）。
@@ -426,15 +577,30 @@ def extract_qualification_bundle(
         未启用 ``SPECAUDIT_VLM_ENABLED`` 时为 Stub；
         启用且配置 API Key 时走 OpenAI 兼容 Vision，
         非执照类型会调用 ``extract_document_structured``。
+    optional_context:
+        可选；与 Reasoning 共用字段（如 ``visual_classifier_mode``），用于覆盖
+        环境变量中的视觉路由策略（见 ``decisions_log`` D-ETL-010-M2）。
     """
     client = vlm if vlm is not None else get_vlm_extractor()
+    strategy = get_route_strategy()
+    budget = _submission_budget_from_strategy(strategy)
+    cls_mode, cls_min = _routing_prefs_from_optional_context(optional_context)
+
     submission_id = submission["submission_id"]
     files: list[dict[str, Any]] = submission["files"]
     extractions: list[dict[str, Any]] = []
 
     for file_entry in files:
         extractions.append(
-            _extract_one_file(file_entry, resolve_payload=resolve_payload, vlm=client)
+            _extract_one_file(
+                file_entry,
+                resolve_payload=resolve_payload,
+                vlm=client,
+                submission_budget=budget,
+                classifier_mode=cls_mode,
+                classifier_min_confidence=cls_min,
+                submission_files=files,
+            )
         )
 
     return {"submission_id": submission_id, "extractions": extractions}
@@ -445,6 +611,10 @@ def _extract_one_file(
     *,
     resolve_payload: PayloadResolver,
     vlm: VlmExtractor | None,
+    submission_budget: SubmissionCallBudget | None = None,
+    classifier_mode: str | None = None,
+    classifier_min_confidence: float | None = None,
+    submission_files: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     file_id = file_entry["file_id"]
     declared_kind = file_entry["kind"]
@@ -498,8 +668,17 @@ def _extract_one_file(
         effective_kind=effective_kind,
         normalized_hint=normalized,
         kind_warnings=list(kind_warnings),
+        budget=submission_budget,
+        classifier_mode=classifier_mode,
+        classifier_min_confidence=classifier_min_confidence,
+        all_submission_files=submission_files or [],
     )
-    return _extract_by_route(route, payload=payload, vlm=vlm)
+    return _extract_by_route(
+        route,
+        payload=payload,
+        vlm=vlm,
+        vlm_budget=submission_budget,
+    )
 
 
 def _normalize_hint(hint_raw: Any) -> str | None | Literal["__invalid__"]:
@@ -521,6 +700,7 @@ def _failed_record(
     *,
     extra_warnings: list[str] | None = None,
     preserve_document_type: str | None = None,
+    route: RouteResult | None = None,
 ) -> dict[str, Any]:
     rec: dict[str, Any] = {
         "file_id": file_id,
@@ -530,4 +710,6 @@ def _failed_record(
     w = list(extra_warnings or [])
     if w:
         rec["warnings"] = w
+    if route is not None:
+        _finalize_record_route_fields(rec, route)
     return rec

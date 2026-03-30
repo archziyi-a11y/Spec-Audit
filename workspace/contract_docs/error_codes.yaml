@@ -6,12 +6,15 @@ conventions:
   - "code 使用 SCREAMING_SNAKE_CASE，跨版本保持语义稳定；breaking 改名须 decisions_log + 主版本策略（见 tech_stack）"
   - "message 面向人读，不作为分支逻辑唯一依据"
   - "details 键名小写蛇形，避免嵌套过深"
+  - "F-ETL-009：多文件/多子原因聚合时，编排层可在 `details.etl_per_file_errors` 填入 list[{ message, code?, file_id?, ... }]；条数≥2 且有效子项≥2 时 Reasoning 映射为多条 `hard_missing`（见 D-ETL-009）"
 
 codes:
   - code: ETL_EXTRACT_FAILED
     owner_module: etl
     http_hint: 422
     meaning: "解析/抽取失败（VLM 拒绝、版式不匹配等）"
+    details_shapes:
+      - "可选：etl_per_file_errors — 多文件失败时子诊断列表（每项至少 message；见 conventions F-ETL-009）"
   - code: ETL_UNSUPPORTED_MEDIA
     owner_module: etl
     http_hint: 415

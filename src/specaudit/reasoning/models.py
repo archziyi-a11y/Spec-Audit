@@ -51,11 +51,14 @@ class OptionalContext(BaseModel):
 
     audit_as_of_date: date | None = None
     channel: str | None = None
+    audit_depth: Literal["p0_gate", "p1_full"] | None = None
     four_flows_strictness: FourFlowsStrictness | None = None
     enable_package_coverage: bool | None = None
     coverage_profile: Literal["p0_screening", "p1_gold"] | None = None
     coverage_signal: dict[str, Any] | None = None
     short_circuit_on_p0_hard_missing: bool | None = None
+    visual_classifier_mode: Literal["fill_missing", "override"] | None = None
+    visual_classifier_min_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
 # --- error_envelope.schema.json ---

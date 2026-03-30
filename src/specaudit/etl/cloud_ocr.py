@@ -92,3 +92,18 @@ def reset_cloud_ocr_cache() -> None:
 
     _cached_general_client = None
     _general_cache_loaded = False
+
+
+def structured_ocr_cache_namespace(client: StructuredOcrClient) -> str:
+    """供 ``ocr_cache`` 隔离不同云厂商 / endpoint / 版本，避免混用进程内缓存。"""
+    fn = getattr(client, "ocr_cache_namespace", None)
+    if callable(fn):
+        return str(fn())
+    return "structured:unknown"
+
+
+def general_ocr_cache_namespace(client: GeneralOcrClient) -> str:
+    fn = getattr(client, "ocr_cache_namespace", None)
+    if callable(fn):
+        return str(fn())
+    return "general:unknown"

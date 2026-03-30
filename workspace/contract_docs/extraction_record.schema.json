@@ -41,6 +41,16 @@
       "type": "array",
       "items": { "type": "string" },
       "description": "可选：ETL 侧告警（模糊、缺角等）"
+    },
+    "hint_provenance": {
+      "type": "string",
+      "description": "F-ETL-010：路由来源（path_hint / generic_ocr / visual_classifier / no_hint_fallback / unknown 等）"
+    },
+    "route_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "F-ETL-010：路由阶段置信度占位（POV 启发式）"
     }
   },
   "additionalProperties": false

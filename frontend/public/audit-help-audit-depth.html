@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>审核深度：p0_gate 与 p1_full</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, -apple-system, sans-serif;
+        line-height: 1.55;
+        color: #1e293b;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1.5rem;
+      }
+      h1 {
+        font-size: 1.15rem;
+        margin-top: 0;
+      }
+      .muted {
+        color: #64748b;
+        font-size: 0.9rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.92rem;
+        margin: 1rem 0;
+      }
+      th,
+      td {
+        border: 1px solid #e2e8f0;
+        padding: 0.5rem 0.65rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f8fafc;
+      }
+      code {
+        font-size: 0.88em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>审核深度（<code>optional_context.audit_depth</code>）</h1>
+    <p class="muted">
+      对应功能 <strong>F-RSN-010</strong>：单开关控制是否在进入「全量业务规则」前结束。
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>界面选项</th>
+          <th>内部值</th>
+          <th>效果（对客户）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>完整审核（默认）</td>
+          <td><code>p1_full</code></td>
+          <td>
+            门禁段跑完后，继续执行身份证、经营场所、两套业务链（含四流）、财报、子账号、涉税等<strong>全部</strong>规则，结论最完整；与历史默认行为一致。
+          </td>
+        </tr>
+        <tr>
+          <td>仅门禁（硬缺失优先）</td>
+          <td><code>p0_gate</code></td>
+          <td>
+            门禁段（含包级缺类、执照及执照子审核等阶段 1 定义）跑完后<strong>即返回</strong>，<strong>不</strong>再跑上述全量阶段；适合先筛硬缺失、缩短等待。
+            <strong>执照已过期</strong>在本模式下记为 <strong>warning</strong>（待复核），不因过期单独判整体不通过；完整审核下过期仍为 error 级。
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted">
+      与「四流核验强度」独立：四流只影响<strong>已执行到</strong>交易链检查时的严重度；若选「仅门禁」，交易链全量阶段不执行，四流选项对最终结果无实质影响。
+    </p>
+  </body>
+</html>

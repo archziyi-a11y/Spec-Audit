@@ -1,7 +1,7 @@
 # OpenClaw Skill 对外表面（POV）
 skill:
   name: audit_agent_qualifications
-  version: "0.1.1"
+  version: "0.1.2"
   description: 代理商资质自动化审核入口；内部组合 ETL + Reasoning
 
 entry:
@@ -23,6 +23,12 @@ entry:
             payload_ref:
               type: string
               description: 由宿主环境解析的实际负载引用
+            document_type_hint:
+              type: string
+              description: 可选；与 qualification_submission.files[] 一致，供 ETL Route（F-WEB-005）
+            source_hint:
+              type: string
+              description: 可选；未传时实现可默认 json（HTTP/Skill JSON 入口）
       locale:
         type: string
         default: "zh-CN"

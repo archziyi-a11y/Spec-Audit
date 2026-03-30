@@ -2,6 +2,8 @@
 
 与 `docs/api/GEMINI_FRONTEND_PROMPT.md` 对齐：Vite + React + TypeScript。
 
+**面向客户的使用说明（各选项含义、严格/宽松实际效果）**：**[README.zh-CN.md](./README.zh-CN.md)**。
+
 ## 开发
 
 ```bash

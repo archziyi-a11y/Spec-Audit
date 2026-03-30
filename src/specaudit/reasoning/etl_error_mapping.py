@@ -19,6 +19,52 @@ from specaudit.reasoning.models import (
 )
 
 
+def _expand_hard_missing_from_etl_per_file_errors(
+    envelope: ErrorEnvelope,
+    details: dict[str, Any],
+    *,
+    default_hm_code: str,
+) -> list[HardMissingItem] | None:
+    """``details.etl_per_file_errors`` 至少两条有效子诊断时展开为多条 ``hard_missing``。
+
+    子项为 ``dict`` 且须非空 ``message``；可选 ``code`` 覆盖 ``default_hm_code``。
+    首条 ``details`` 带完整 ``etl_per_file_errors``，兼容只读 ``hard_missing[0]``。
+    """
+    raw = details.get("etl_per_file_errors")
+    if not isinstance(raw, list) or len(raw) < 2:
+        return None
+    out: list[HardMissingItem] = []
+    parent_code = envelope.code
+    first_out = True
+    for idx, sub in enumerate(raw):
+        if not isinstance(sub, dict):
+            continue
+        msg = sub.get("message")
+        if not isinstance(msg, str) or not msg.strip():
+            continue
+        hm_code = default_hm_code
+        sc = sub.get("code")
+        if isinstance(sc, str) and sc.strip():
+            hm_code = sc.strip()
+        item_details: dict[str, Any] = {
+            "etl_code": parent_code,
+            "etl_per_file_index": idx,
+        }
+        if first_out:
+            item_details["etl_per_file_errors"] = list(raw)
+            first_out = False
+        for k, v in sub.items():
+            if k in ("message", "code"):
+                continue
+            item_details[k] = v
+        out.append(
+            HardMissingItem(code=hm_code, message=msg.strip(), details=item_details)
+        )
+    if len(out) < 2:
+        return None
+    return out
+
+
 def map_etl_error_to_audit_result(
     envelope: ErrorEnvelope,
     *,
@@ -50,6 +96,21 @@ def map_etl_error_to_audit_result(
         )
 
     if code == "ETL_PAYLOAD_UNREADABLE":
+        expanded = _expand_hard_missing_from_etl_per_file_errors(
+            envelope,
+            details,
+            default_hm_code="DOC_TYPE_UNKNOWN",
+        )
+        if expanded is not None:
+            return AuditResult(
+                audit_id=audit_id,
+                verdict="fail",
+                checked_at=checked_at,
+                hard_missing=expanded,
+                summary_for_operator=(
+                    "材料不可读或无法解析（多文件），见各 hard_missing 项。"
+                ),
+            )
         return AuditResult(
             audit_id=audit_id,
             verdict="fail",
@@ -65,6 +126,23 @@ def map_etl_error_to_audit_result(
         )
 
     if code in ("ETL_EXTRACT_FAILED", "ETL_VLM_TIMEOUT"):
+        expanded = _expand_hard_missing_from_etl_per_file_errors(
+            envelope,
+            details,
+            default_hm_code="ILLEGIBLE_SCAN",
+        )
+        if expanded is not None:
+            return AuditResult(
+                audit_id=audit_id,
+                verdict="needs_manual_review",
+                checked_at=checked_at,
+                hard_missing=expanded,
+                summary_for_operator=(
+                    "抽取失败（多文件），见各 hard_missing 项。"
+                    if code == "ETL_EXTRACT_FAILED"
+                    else "模型侧超时或限流（多文件），见各 hard_missing 项。"
+                ),
+            )
         return AuditResult(
             audit_id=audit_id,
             verdict="needs_manual_review",
@@ -84,6 +162,19 @@ def map_etl_error_to_audit_result(
         )
 
     # 未知 ETL 码：保守映射为人工复核
+    expanded = _expand_hard_missing_from_etl_per_file_errors(
+        envelope,
+        details,
+        default_hm_code="ILLEGIBLE_SCAN",
+    )
+    if expanded is not None:
+        return AuditResult(
+            audit_id=audit_id,
+            verdict="needs_manual_review",
+            checked_at=checked_at,
+            hard_missing=expanded,
+            summary_for_operator="上游 ETL 报错（多文件），见各 hard_missing 项。",
+        )
     return AuditResult(
         audit_id=audit_id,
         verdict="needs_manual_review",

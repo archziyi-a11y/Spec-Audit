@@ -8,7 +8,10 @@ from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
-from specaudit.reasoning.bundle_rules import audit_qualification_bundle
+from specaudit.reasoning.bundle_rules import (
+    _audit_depth,
+    audit_qualification_bundle,
+)
 from specaudit.reasoning.etl_error_mapping import (
     audit_result_for_ambiguous_root,
     audit_result_for_invalid_reasoning_input,
@@ -94,6 +97,7 @@ def audit_from_reasoning_input(
             audit_id=aid,
             checked_at=ts,
             optional_context=root.optional_context,
+            audit_depth=_audit_depth(root.optional_context),
         )
         return _audit_result_to_json_dict(out)
 

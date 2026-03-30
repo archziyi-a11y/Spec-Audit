@@ -14,6 +14,59 @@ from specaudit.etl.validate_license import (
 )
 
 
+def _aliyun_structured_cache_namespace(endpoint: str) -> str:
+    """进程内 OCR 缓存命名空间：换地域/SDK 语义时可与旧缓存隔离。"""
+    bump = os.environ.get("SPECAUDIT_ALIYUN_OCR_CACHE_BUMP", "").strip()
+    base = f"aliyun:ocr-api20210707:{endpoint}"
+    if bump:
+        return f"{base}:bump={bump}"
+    return base
+
+
+def _coalesce_valid_period_from_inner(inner: dict[str, Any]) -> str:
+    """
+    阿里云 RecognizeBusinessLicense 各版本字段名差异较大；尽量拼出营业期限原文，
+    再由 bundle 侧 ``finalize_business_license_structured`` 与 Reasoning 对齐
+    （F-ETL-008）。
+    """
+    keys = (
+        "validPeriod",
+        "ValidPeriod",
+        "validToDate",
+        "ValidToDate",
+        "businessTerm",
+        "BusinessTerm",
+        "operationPeriod",
+        "OperationPeriod",
+        "validDateTo",
+        "ValidDateTo",
+        "endDate",
+        "EndDate",
+    )
+    for k in keys:
+        v = inner.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    for block_key in ("businessLicenseInfo", "licenseInfo", "result", "data"):
+        block = inner.get(block_key)
+        if not isinstance(block, dict):
+            continue
+        for k in keys:
+            v = block.get(k)
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+    vfrom = inner.get("validFromDate") or inner.get("ValidFromDate") or ""
+    vto = inner.get("validToDate") or inner.get("ValidToDate") or ""
+    if (
+        isinstance(vfrom, str)
+        and isinstance(vto, str)
+        and vfrom.strip()
+        and vto.strip()
+    ):
+        return f"{vfrom.strip()}至{vto.strip()}"
+    return ""
+
+
 def _parse_business_license_data(raw_json: str) -> dict[str, Any] | None:
     try:
         outer = json.loads(raw_json)
@@ -29,7 +82,7 @@ def _parse_business_license_data(raw_json: str) -> dict[str, Any] | None:
     scope = inner.get("businessScope") or inner.get("BusinessScope")
     addr = inner.get("businessAddress") or inner.get("BusinessAddress")
     capital = inner.get("registeredCapital") or inner.get("RegisteredCapital")
-    valid_period = inner.get("validPeriod") or inner.get("ValidPeriod") or ""
+    valid_period = _coalesce_valid_period_from_inner(inner)
 
     est_raw = (
         inner.get("validFromDate")
@@ -163,6 +216,7 @@ class AliyunStructuredOcrClient:
         from alibabacloud_ocr_api20210707.client import Client
         from alibabacloud_tea_openapi.models import Config
 
+        self._endpoint = endpoint
         self._client = Client(
             Config(
                 access_key_id=access_key_id,
@@ -170,6 +224,10 @@ class AliyunStructuredOcrClient:
                 endpoint=endpoint,
             )
         )
+
+    def ocr_cache_namespace(self) -> str:
+        """与 ``ocr_cache`` 对齐：provider + API 版本 + endpoint；可选 bump 见 env。"""
+        return _aliyun_structured_cache_namespace(self._endpoint)
 
     @classmethod
     def try_from_env(cls) -> AliyunStructuredOcrClient | None:
@@ -260,6 +318,7 @@ class AliyunGeneralOcrClient:
         from alibabacloud_ocr_api20210707.client import Client
         from alibabacloud_tea_openapi.models import Config
 
+        self._endpoint = endpoint
         self._client = Client(
             Config(
                 access_key_id=access_key_id,
@@ -267,6 +326,9 @@ class AliyunGeneralOcrClient:
                 endpoint=endpoint,
             )
         )
+
+    def ocr_cache_namespace(self) -> str:
+        return _aliyun_structured_cache_namespace(self._endpoint)
 
     @classmethod
     def try_from_env(cls) -> "AliyunGeneralOcrClient | None":

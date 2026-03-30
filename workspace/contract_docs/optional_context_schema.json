@@ -14,6 +14,12 @@
       "type": "string",
       "description": "可选：渠道/平台标识；未来若某渠道对「负责人证件」「财报时间窗」等有额外要求，与 decisions_log 中 channel 映射条目联用（D-RSN-004-003 / D-RSN-004-004）"
     },
+    "audit_depth": {
+      "type": "string",
+      "enum": ["p0_gate", "p1_full"],
+      "default": "p1_full",
+      "description": "F-RSN-010 审核深度：p0_gate=仅阶段1门禁后返回（不跑阶段2）；p1_full=阶段1+2（默认）。F-RSN-012：p0_gate 时阶段1仍会按与 coverage_profile=p0_screening 等价的口径枚举包级 P0 缺类（MISSING_DOC_TYPE_*），无需显式 enable_package_coverage；见 decisions_log D-RSN-012。"
+    },
     "four_flows_strictness": {
       "type": "string",
       "enum": ["strict", "lenient", "observe"],
@@ -26,7 +32,7 @@
     "coverage_profile": {
       "type": "string",
       "enum": ["p0_screening", "p1_gold"],
-      "description": "coverage 评估所用口径：p0_screening=面向初筛硬缺失；p1_gold=面向金标准回归（默认）。只有在 enable_package_coverage=true 时生效。"
+      "description": "coverage 评估口径：p0_screening=初筛硬缺失；p1_gold=金标准（默认）。显式路径：仅当 enable_package_coverage=true 时与包级 MISSING_DOC_TYPE_* 联动。audit_depth=p0_gate 时由 F-RSN-012 隐式采用 p0_screening 等价缺类集合（见 D-RSN-012），与是否单独设置本字段无关。"
     },
     "coverage_signal": {
       "type": "object",
@@ -43,6 +49,17 @@
     "short_circuit_on_p0_hard_missing": {
       "type": "boolean",
       "description": "若 enable_package_coverage=true 且已可判定 P0 硬缺失，是否短路跳过后续深检查/规则枚举（减少成本与噪声）。默认 false，避免在未裁决时静默改变味之轩（P1）通过结论。"
+    },
+    "visual_classifier_mode": {
+      "type": "string",
+      "enum": ["fill_missing", "override"],
+      "description": "F-ETL-010：视觉路由与路径 hint 合并模式；优先于环境变量 SPECAUDIT_CLASSIFIER_MODE（见 decisions_log D-ETL-010-M2）。"
+    },
+    "visual_classifier_min_confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "F-ETL-010：override/fill_missing 分支使用的置信阈值；缺省时用 SPECAUDIT_CLASSIFIER_MIN_CONFIDENCE。"
     }
   },
   "additionalProperties": false

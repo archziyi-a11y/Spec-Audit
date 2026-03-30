@@ -18,7 +18,7 @@
 | 方法论（中文） | `AI 原生工作流规范 v3（Cursor 2026 兼容版）.md` |
 | v2.5 废止说明 | `archive/workflow-spec-v2.5-superseded.md` |
 | 多 Agent 并行写 API 文档（按 Feature） | `docs/api/by-feature/README.md` |
-| 前端小工具（Gemini：`frontend/`、超时、CORS） | `docs/api/GEMINI_FRONTEND_PROMPT.md` |
+| 前端小工具（Gemini：`frontend/`、超时、CORS、批量/导出登记） | `docs/api/GEMINI_FRONTEND_PROMPT.md`；**能力清单 §6.8**：`docs/api/frontend-integration.zh-CN.md` |
 
 ## 持久规则
 

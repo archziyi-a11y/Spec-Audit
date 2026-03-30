@@ -40,6 +40,170 @@ _DEFAULT_STRATEGY: dict[str, Any] = {
         "confidence_high": 0.7,
         "confidence_low": 0.2,
     },
+    "budgets": {
+        "max_classifier_calls_per_submission": None,
+        "max_vlm_calls_per_submission": None,
+    },
+    # F-ETL-011：可配置候选（路径/文件名/邻目录 hint）；勿写死单客户包名
+    "route_candidate_rules": {
+        "enabled": True,
+        "max_path_chars": 8192,
+        "max_types_in_allowlist": 12,
+        "min_score_threshold": 0.0,
+        "sibling_hint_weight": 0.35,
+        "max_sibling_scan": 64,
+        "path_segment_rules": [
+            {
+                "contains": "business_license",
+                "document_type": "business_license",
+                "weight": 1.0,
+            },
+            {
+                "contains": "营业执照",
+                "document_type": "business_license",
+                "weight": 1.1,
+            },
+            {
+                "contains": "yyzz",
+                "document_type": "business_license",
+                "weight": 1.05,
+            },
+            {
+                "contains": "biz_license",
+                "document_type": "business_license",
+                "weight": 1.0,
+            },
+            {
+                "contains": "工商",
+                "document_type": "business_license",
+                "weight": 1.0,
+            },
+            {
+                "contains": "主体资质",
+                "document_type": "business_license",
+                "weight": 1.1,
+            },
+            {"contains": "id_card", "document_type": "id_card", "weight": 1.0},
+            {"contains": "idcard", "document_type": "id_card", "weight": 1.0},
+            {
+                "contains": "身份证",
+                "document_type": "id_card",
+                "weight": 1.05,
+            },
+            {
+                "contains": "lease",
+                "document_type": "lease_contract",
+                "weight": 1.0,
+            },
+            {
+                "contains": "租赁",
+                "document_type": "lease_contract",
+                "weight": 1.05,
+            },
+            {
+                "contains": "property",
+                "document_type": "property_rights",
+                "weight": 1.0,
+            },
+            {
+                "contains": "产权",
+                "document_type": "property_rights",
+                "weight": 1.05,
+            },
+            {
+                "contains": "financial",
+                "document_type": "financial_statement",
+                "weight": 1.0,
+            },
+            {
+                "contains": "财务报表",
+                "document_type": "financial_statement",
+                "weight": 1.1,
+            },
+            {
+                "contains": "tax_return",
+                "document_type": "tax_return",
+                "weight": 1.0,
+            },
+            {
+                "contains": "纳税申报",
+                "document_type": "tax_return",
+                "weight": 1.05,
+            },
+            {
+                "contains": "tax_payment",
+                "document_type": "tax_payment_certificate",
+                "weight": 1.0,
+            },
+            {
+                "contains": "完税",
+                "document_type": "tax_payment_certificate",
+                "weight": 1.05,
+            },
+            {
+                "contains": "invoicing",
+                "document_type": "tax_invoicing_limit_screenshot",
+                "weight": 1.0,
+            },
+            {
+                "contains": "开票额度",
+                "document_type": "tax_invoicing_limit_screenshot",
+                "weight": 1.05,
+            },
+            {
+                "contains": "transaction",
+                "document_type": "transaction_chain_document",
+                "weight": 1.0,
+            },
+            {
+                "contains": "交易",
+                "document_type": "transaction_chain_document",
+                "weight": 1.05,
+            },
+            {
+                "contains": "subaccount",
+                "document_type": "system_subaccount_evidence",
+                "weight": 1.0,
+            },
+            {
+                "contains": "子账号",
+                "document_type": "system_subaccount_evidence",
+                "weight": 1.05,
+            },
+        ],
+        "filename_rules": [
+            {
+                "contains": "营业执照",
+                "document_type": "business_license",
+                "weight": 1.2,
+            },
+            {
+                "contains": "yyzz",
+                "document_type": "business_license",
+                "weight": 1.18,
+            },
+            {
+                "contains": "主体资质",
+                "document_type": "business_license",
+                "weight": 1.18,
+            },
+            {
+                "contains": "身份证",
+                "document_type": "id_card",
+                "weight": 1.15,
+            },
+            {
+                "contains": "租赁合同",
+                "document_type": "lease_contract",
+                "weight": 1.2,
+            },
+            {
+                "contains": "产权",
+                "document_type": "property_rights",
+                "weight": 1.15,
+            },
+        ],
+    },
 }
 
 _CACHED: dict[str, Any] | None = None

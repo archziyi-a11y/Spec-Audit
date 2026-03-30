@@ -57,6 +57,10 @@ class OpenAiVisionExtractor(VlmExtractor):
         self._model = model
         self._timeout = timeout_seconds
 
+    @property
+    def model_id(self) -> str:
+        return self._model
+
     def extract_license_fields(
         self, image_bytes: bytes, *, mime: str | None
     ) -> dict[str, Any]:

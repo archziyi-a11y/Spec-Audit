@@ -86,10 +86,12 @@ def test_multipart_mizhi_fixture_bundle_passes_via_etl_stub(monkeypatch: Any) ->
         *,
         resolve_payload: Any,
         vlm: Any = None,
+        optional_context: Any = None,
     ) -> dict[str, Any]:
         _ = submission
         _ = resolve_payload
         _ = vlm
+        _ = optional_context
         return bundle
 
     monkeypatch.setattr(audit_route, "extract_qualification_bundle", _stub_extract)

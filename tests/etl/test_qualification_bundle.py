@@ -460,7 +460,7 @@ def test_visual_route_merges_when_no_path_hint(monkeypatch: Any) -> None:
         monkeypatch.setattr(
             bundle_mod,
             "merge_target_type_with_visual_route",
-            lambda normalized, effective_kind, payload: (
+            lambda normalized, effective_kind, payload, **kwargs: (
                 "tax_return",
                 ["visual_route_fill_missing: tax_return (conf=0.91)"],
             ),

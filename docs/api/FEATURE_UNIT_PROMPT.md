@@ -50,6 +50,7 @@
 | F-RSN-007 | 财报/税务时间窗（阶段 C-3） |
 | F-RSN-008 | 四流、交易链、hard_missing、产权兜底（阶段 C-4） |
 | F-RSN-009 | 味之轩 M3：身份证正反/同人两套图 |
+| F-RSN-010 | P0 门禁与规则分阶段（`audit_depth` / 门禁段跑满短路）；真源：`workspace/docs/P0门禁与规则分阶段实施计划.md` |
 | F-WEB-001 | FastAPI POV、zip→submission、编排 ETL+Reasoning |
 | F-WEB-002 | 味之轩金标准端到端回归、阶段 D 稳定性（web） |
 | F-WEB-003 | 味之轩 M5：HTTP 全链路基线 |

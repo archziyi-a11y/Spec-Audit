@@ -26,7 +26,7 @@
 |------|------|
 | **`SPECAUDIT_VLM_ENABLED`** | 设为 `1`、`true`、`yes` 或 `on` 之一时，才启用真实 API；**仅配置 Key 而不启用本项不会**走外呼。 |
 | **`SPECAUDIT_OPENAI_API_KEY`** 或 **`OPENAI_API_KEY`** | API Key。 |
-| **`SPECAUDIT_OPENAI_BASE_URL`** | 可选。默认 `https://api.openai.com/v1`。使用国内中转时改为对方提供的 Base URL（通常以 `/v1` 结尾）。 |
+| **`SPECAUDIT_OPENAI_BASE_URL`** | 可选。未设置时回退 **`SPECAUDIT_SILICONFLOW_BASE_URL`**，再默认 `https://api.openai.com/v1`。使用国内中转时改为对方提供的 Base URL（通常以 `/v1` 结尾）。 |
 | **`SPECAUDIT_VLM_MODEL`** | 可选。默认 `gpt-4o-mini`；须选用支持 **vision** 的模型。 |
 | **`SPECAUDIT_VLM_TIMEOUT_SECONDS`** | 可选。默认 `120`（秒）。 |
 
@@ -95,7 +95,8 @@ pip install -e ".[web,vlm]"
 - **`merge_target_type_with_visual_route`**（`visual_routing.py`）在 `bundle` 解析每个文件时，可选地 **合并**「路径 hint」与「轻量分类结果」：
   - 默认 **`fill_missing`**：仅当 zip 路径 **未** 给出 `document_type_hint` 时，才用视觉分类补类型（解决 `111.png`、深层目录等问题）。
   - **`override`**：在置信度高于阈值时，用视觉结果 **覆盖** 路径 hint（适合路径噪声极大的包）。
-- **`get_cloud_ocr_client()`** 当前恒为 `None`；接入厂商 SDK 后在此返回实例，并在 `bundle` 中于 **执照** 等分支优先调用（需在后续 PR 中接线，避免破坏现有单测与默认行为）。
+- **`get_cloud_ocr_client()`**（`cloud_ocr.py`）：当 **`SPECAUDIT_ALIYUN_OCR_ENABLED`** 为真、已配置 **`ALIBABA_CLOUD_ACCESS_KEY_ID` / `ALIBABA_CLOUD_ACCESS_KEY_SECRET`**、且已安装 **`alibabacloud-ocr-api20210707`** 时，返回 **`AliyunStructuredOcrClient`**；否则 **`None`**（**Stub / 未接线** 与既有单测默认一致）。`bundle._extract_by_route` 对 **执照**、**身份证**、**产权** 等分支：**云 OCR 优先** → 空结果或不可用则 **回退 VLM**（执照）或继续后续逻辑；warnings 含 `primary_extractor:aliyun_ocr` / `aliyun_ocr_*_fallback_vlm` 等，便于观测主路径。
+- **进程内 OCR 缓存**（`ocr_cache.py`）：键含 **`namespace`** = **provider + API 版本 + endpoint**（阿里云实现为 `aliyun:ocr-api20210707:{ALIBABA_CLOUD_OCR_ENDPOINT 或默认 hangzhou}`），与 **payload 哈希**、**stage** 组合；换地域或需强制失效缓存时可设 **`SPECAUDIT_ALIYUN_OCR_CACHE_BUMP`**（任意非空字符串会拼入 namespace）。未传 `namespace` 的调用仍兼容旧键格式 `stage:sha256`。
 
 ### 7.2 环境变量（视觉路由）
 
@@ -119,3 +120,34 @@ pip install -e ".[web,vlm]"
 - 分类与抽取若 **各调一次 vision**，会产生 **两次** 图像外呼（当前实现未合并为单次请求）；后续可优化为「一次响应多段」或缓存 PNG。
 - **云 OCR** 未接线前，阶段 ② 仍完全依赖第 1～5 节的 VLM 路径。
 - **Gemini**：若通过 **OpenAI 兼容代理** 暴露 `chat/completions`，可将 `SPECAUDIT_CLASSIFIER_*_BASE_URL` / `MODEL` 指向该代理，无需改 Python 业务代码。
+
+---
+
+## 8. 硅基流动（SiliconFlow）与 MiniMax 示例
+
+以下示例使用 **OpenAI 兼容** `chat/completions`；**请勿**将真实 Key 写入仓库或文档。
+
+```bash
+# 启用真实 VLM（须同时有 Key）
+export SPECAUDIT_VLM_ENABLED=1
+export SPECAUDIT_OPENAI_API_KEY="<YOUR_KEY_PLACEHOLDER>"
+
+# 硅基流动网关（二选一：显式 OpenAI 变量 或 专用别名）
+export SPECAUDIT_OPENAI_BASE_URL="https://api.siliconflow.cn/v1"
+# 或：export SPECAUDIT_SILICONFLOW_BASE_URL="https://api.siliconflow.cn/v1"
+
+# 模型 ID 以控制台为准；以下为文档化目标名称（vision 能力以平台为准）
+export SPECAUDIT_VLM_MODEL="MiniMaxAI/MiniMax-M2.5"
+```
+
+**分类器**可与抽取共用同一网关，但建议使用 **更小 / 更便宜** 的 vision 模型以降本：
+
+```bash
+export SPECAUDIT_VISUAL_ROUTING_ENABLED=1
+export SPECAUDIT_CLASSIFIER_ENABLED=1
+export SPECAUDIT_CLASSIFIER_OPENAI_API_KEY="<YOUR_KEY_PLACEHOLDER>"
+# 不设置 CLASSIFIER 专用 Base 时，顺序回退：SPECAUDIT_OPENAI_BASE_URL → SPECAUDIT_SILICONFLOW_BASE_URL
+export SPECAUDIT_CLASSIFIER_MODEL="Pro/Qwen2.5-VL-7B-Instruct"
+```
+
+**真机联调单测**：仓库内带有 `@pytest.mark.siliconflow` 的用例 **默认跳过**；仅在显式执行 `pytest -m siliconflow` 时收集运行（仍需本机有效凭据与环境变量）。详见 `decisions_log` **D-ETL-010-M1**。

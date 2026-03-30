@@ -8,7 +8,7 @@ qualification-pipeline.yaml 的 etl_error 分支一致。
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from specaudit.etl.error_envelope import build_error_envelope
 from specaudit.etl.media import prepare_image_for_multimodal, rasterize_for_vlm
@@ -24,6 +24,9 @@ from specaudit.etl.vlm import (
     VlmTimeoutError,
 )
 
+if TYPE_CHECKING:
+    from specaudit.etl.submission_budget import SubmissionCallBudget
+
 # error_codes.yaml
 ETL_EXTRACT_FAILED = "ETL_EXTRACT_FAILED"
 ETL_VLM_TIMEOUT = "ETL_VLM_TIMEOUT"
@@ -34,6 +37,7 @@ def extract_business_license(
     kind: str,
     payload: bytes,
     vlm: VlmExtractor | None = None,
+    vlm_budget: SubmissionCallBudget | None = None,
 ) -> dict[str, Any]:
     """
     POV 主入口：单文件 kind + 原始字节 ->
@@ -42,6 +46,16 @@ def extract_business_license(
     错误时仅返回 error_envelope，不抛异常（便于 Skill 编排）。
     """
     client = vlm or StubVlmExtractor()
+    if (
+        vlm_budget is not None
+        and not isinstance(client, StubVlmExtractor)
+        and not vlm_budget.try_begin_vlm_call()
+    ):
+        return build_error_envelope(
+            ETL_EXTRACT_FAILED,
+            "包级 VLM 调用次数已达上限",
+            {"reason": "route_budget_exhausted:vlm"},
+        )
 
     png, err = rasterize_for_vlm(kind, payload)
     if err is not None:

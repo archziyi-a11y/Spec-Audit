@@ -5,13 +5,17 @@
 用法:
   python scripts/inspect_bundle_from_zip.py --env-only
   python scripts/inspect_bundle_from_zip.py path/to/味之轩材料.zip
+  python scripts/inspect_bundle_from_zip.py path/to/包.zip --out reports/inspect.txt
 
 说明: 仓库默认不包含大材料包；请将 zip 放在任意可读路径后传入。
+Windows 下请勿用 PowerShell「python ... | Out-File」保存中文报告，请使用 --out 写入 UTF-8。
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import sys
@@ -163,23 +167,47 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Inspect ETL bundle from zip")
     ap.add_argument("zip_path", nargs="?", help="材料包 .zip 路径")
     ap.add_argument("--env-only", action="store_true", help="只打印环境与 OCR/VLM 解析结果")
+    ap.add_argument(
+        "--out",
+        "-o",
+        metavar="PATH",
+        help="将本脚本的标准输出写入该路径（UTF-8，无 BOM）；避免 PowerShell 管道导致中文乱码",
+    )
     args = ap.parse_args()
 
-    print_env_report()
+    def _run() -> int:
+        print_env_report()
 
-    if args.env_only:
-        return
+        if args.env_only:
+            return 0
 
-    if not args.zip_path:
-        print("\n未提供 zip 路径。示例:\n  python scripts/inspect_bundle_from_zip.py H:\\path\\to\\味之轩材料.zip")
-        sys.exit(0)
+        if not args.zip_path:
+            print(
+                "\n未提供 zip 路径。示例:\n"
+                "  python scripts/inspect_bundle_from_zip.py H:\\path\\to\\味之轩材料.zip\n"
+                "  python scripts/inspect_bundle_from_zip.py H:\\path\\to\\包.zip --out reports\\inspect.txt"
+            )
+            return 0
 
-    zp = Path(args.zip_path)
-    if not zp.is_file():
-        print(f"\n错误: 文件不存在: {zp}", file=sys.stderr)
-        sys.exit(1)
+        zp = Path(args.zip_path)
+        if not zp.is_file():
+            print(f"\n错误: 文件不存在: {zp}", file=sys.stderr)
+            return 1
 
-    inspect_zip(zp)
+        inspect_zip(zp)
+        return 0
+
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = _run()
+        out_path.write_text(buf.getvalue(), encoding="utf-8")
+        print(f"已写入 UTF-8: {out_path.resolve()}", file=sys.stderr)
+        raise SystemExit(code)
+
+    raise SystemExit(_run())
 
 
 if __name__ == "__main__":

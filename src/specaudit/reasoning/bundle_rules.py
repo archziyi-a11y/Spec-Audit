@@ -62,6 +62,44 @@ def _coverage_profile(ctx: OptionalContext | None) -> str:
     return "p1_gold"
 
 
+def _p0_package_screening_active(ctx: OptionalContext | None) -> bool:
+    """
+    F-RSN-012：是否对材料包做 P0 套系缺类枚举（`_p0_package_missing_items`）。
+
+    - **显式**：`enable_package_coverage` + `coverage_profile=p0_screening`
+      （F-RSN-003）。
+    - **门禁**：`audit_depth=p0_gate` 时隐式启用与 `p0_screening` 相同的缺类集合，
+      使门禁 POV 在无执照对象时仍可并列输出 `MISSING_DOC_TYPE_*` 与
+      `MISSING_BUSINESS_LICENSE`；**不**改变默认 `p1_full`（未显式门禁时不启用包级缺类，
+      除非显式开 coverage）。
+    """
+    if ctx is None:
+        return False
+    if _audit_depth(ctx) == "p0_gate":
+        return True
+    cov = _coverage_profile(ctx) == "p0_screening"
+    return bool(ctx.enable_package_coverage) and cov
+
+
+def _audit_depth(ctx: OptionalContext | None) -> Literal["p0_gate", "p1_full"]:
+    """
+    审核深度单开关（F-RSN-010）：
+    - 显式 audit_depth 优先；
+    - 兼容旧字段组合（p0_screening + short_circuit）映射为 p0_gate；
+    - 默认 p1_full（保持历史全量行为）。
+    """
+    if ctx and ctx.audit_depth in {"p0_gate", "p1_full"}:
+        return ctx.audit_depth
+    if (
+        ctx
+        and ctx.enable_package_coverage
+        and ctx.short_circuit_on_p0_hard_missing
+        and _coverage_profile(ctx) == "p0_screening"
+    ):
+        return "p0_gate"
+    return "p1_full"
+
+
 def _coverage_doc_types_present(
     exts: list[dict[str, Any]],
     ctx: OptionalContext | None,
@@ -88,9 +126,7 @@ def _p0_package_missing_items(
     exts: list[dict[str, Any]],
     ctx: OptionalContext | None,
 ) -> list[HardMissingItem]:
-    if not (ctx and ctx.enable_package_coverage):
-        return []
-    if _coverage_profile(ctx) != "p0_screening":
+    if not _p0_package_screening_active(ctx):
         return []
 
     present = _coverage_doc_types_present(exts, ctx)
@@ -654,26 +690,12 @@ def audit_qualification_bundle(
     exts = list(bundle.extractions)
     as_of = audit_as_of_from_context(optional_context, checked_at)
     mode = _four_flows_mode(optional_context)
+    audit_depth = _audit_depth(optional_context)
 
     hard_missing: list[HardMissingItem] = []
     violations: list[RuleViolation] = []
 
     hard_missing.extend(_p0_package_missing_items(exts, optional_context))
-    if (
-        optional_context
-        and optional_context.enable_package_coverage
-        and optional_context.short_circuit_on_p0_hard_missing
-        and hard_missing
-        and _coverage_profile(optional_context) == "p0_screening"
-    ):
-        return AuditResult(
-            audit_id=audit_id,
-            verdict="fail",
-            checked_at=checked_at,
-            hard_missing=hard_missing,
-            rule_violations=None,
-            summary_for_operator="包级硬缺失（P0）已判定，按策略短路跳过后续深检查。",
-        )
 
     lic = _primary_business_license(exts)
     legal_name = ""
@@ -692,9 +714,23 @@ def audit_qualification_bundle(
             audit_id=audit_id,
             checked_at=checked_at,
             optional_context=optional_context,
+            audit_depth=audit_depth,
         )
         hard_missing.extend(sub.hard_missing or [])
         violations.extend(sub.rule_violations or [])
+
+    # F-RSN-010：阶段 1（门禁）跑满后，再根据审核深度决定是否进入阶段 2（全量规则）。
+    if audit_depth == "p0_gate":
+        verdict, summary = _worst_verdict(hard_missing, violations)
+        return AuditResult(
+            audit_id=audit_id,
+            verdict=verdict,
+            checked_at=checked_at,
+            hard_missing=hard_missing or None,
+            rule_violations=violations or None,
+            summary_for_operator=summary
+            or "门禁段（阶段1）已完成；按 p0_gate 策略不执行阶段2全量规则。",
+        )
 
     # 执照子审核失败时仍跑齐套性，便于「汇通」类多问题一次展示
     _check_id_cards(exts, as_of, optional_context, violations)

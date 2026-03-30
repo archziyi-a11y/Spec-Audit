@@ -21,6 +21,15 @@ def _api_key() -> str | None:
     )
 
 
+def _vlm_base_url() -> str:
+    """OpenAI 兼容 Base URL：显式 OPENAI 优先，其次硅基流动别名，最后官方默认。"""
+    return (
+        os.environ.get("SPECAUDIT_OPENAI_BASE_URL")
+        or os.environ.get("SPECAUDIT_SILICONFLOW_BASE_URL")
+        or "https://api.openai.com/v1"
+    )
+
+
 def build_vlm_extractor_from_env() -> VlmExtractor:
     """
     - 若 ``SPECAUDIT_VLM_ENABLED`` 为真 **且** 存在
@@ -32,7 +41,8 @@ def build_vlm_extractor_from_env() -> VlmExtractor:
 
     - ``SPECAUDIT_VLM_ENABLED`` — 必须为真才启用真实 VLM（避免误计费）。
     - ``SPECAUDIT_OPENAI_API_KEY`` / ``OPENAI_API_KEY``
-    - ``SPECAUDIT_OPENAI_BASE_URL`` — 默认 ``https://api.openai.com/v1``（兼容中转）。
+    - ``SPECAUDIT_OPENAI_BASE_URL`` — 未设置时回退 ``SPECAUDIT_SILICONFLOW_BASE_URL``，
+      再默认官方 ``https://api.openai.com/v1``。
     - ``SPECAUDIT_VLM_MODEL`` — 默认 ``gpt-4o-mini``（需支持 vision）。
     - ``SPECAUDIT_VLM_TIMEOUT_SECONDS`` — 默认 ``120``。
     """
@@ -47,7 +57,7 @@ def build_vlm_extractor_from_env() -> VlmExtractor:
 
     from specaudit.etl.vlm_openai import OpenAiVisionExtractor
 
-    base = os.environ.get("SPECAUDIT_OPENAI_BASE_URL", "https://api.openai.com/v1")
+    base = _vlm_base_url()
     model = os.environ.get("SPECAUDIT_VLM_MODEL", "gpt-4o-mini")
     timeout_s = float(os.environ.get("SPECAUDIT_VLM_TIMEOUT_SECONDS", "120"))
     return OpenAiVisionExtractor(

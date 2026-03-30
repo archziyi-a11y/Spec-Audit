@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PLAN-3.2.1-3.1 — 业务链与「四流」核验</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, -apple-system, sans-serif;
+        line-height: 1.55;
+        color: #1e293b;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 1.5rem;
+      }
+      h1 {
+        font-size: 1.15rem;
+        margin-top: 0;
+      }
+      .muted {
+        color: #64748b;
+        font-size: 0.9rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.92rem;
+        margin: 1rem 0;
+      }
+      th,
+      td {
+        border: 1px solid #e2e8f0;
+        padding: 0.5rem 0.65rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #f8fafc;
+      }
+      code {
+        font-size: 0.88em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>PLAN-3.2.1-3.1：两套业务链与「四流」核验</h1>
+    <p class="muted">
+      本页说明资质审核工具里<strong>「四流核验强度」下拉框</strong>所影响的<strong>唯一一类</strong>规则；其它规则（身份证、执照、租赁、财报、涉税等）不受此下拉影响。
+    </p>
+    <p>
+      材料需体现<strong>两条业务链</strong>（链 1、链 2）。每条链上，系统会从交易链类材料里判断是否同时具备四类证据：
+      <strong>合同</strong>、<strong>发票</strong>、<strong>资金</strong>、<strong>物流/货流</strong>（简称「四流合一」）。
+    </p>
+    <p>
+      当某一链上无法从结构化结果中对应到上述四类时，根据您在工具里选择的强度，会产生不同严重度的提示（见下表）。
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>工具选项</th>
+          <th>四流不齐时</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>严格（推荐）</td>
+          <td>记为<strong>错误</strong>，结论可能为不通过。</td>
+        </tr>
+        <tr>
+          <td>宽松</td>
+          <td>记为<strong>警告</strong>，建议人工复核。</td>
+        </tr>
+        <tr>
+          <td>仅记录</td>
+          <td>记为<strong>提示</strong>，规则侧不自动因四流否决。</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="muted">
+      开发/集成可对照仓库内 <code>workspace/docs/计划书.md</code> §3.2.1 与
+      <code>workspace/contract_docs/rule_catalog.yaml</code> 中 <code>PLAN-3.2.1-3.1</code> 条目。
+    </p>
+  </body>
+</html>

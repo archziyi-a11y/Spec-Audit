@@ -22,7 +22,7 @@
     },
     "hard_missing": {
       "type": "array",
-      "description": "硬缺失项列表（如关键字段不可解析）",
+      "description": "硬缺失项列表（如关键字段不可解析）。ETL 失败分支在 ``error_envelope.details.etl_per_file_errors`` 含多条有效子诊断时，``map_etl_error_to_audit_result`` 可展开为多项（F-ETL-009）。",
       "items": {
         "type": "object",
         "required": ["code", "message"],
@@ -36,7 +36,7 @@
           "details": {
             "type": "object",
             "additionalProperties": true,
-            "description": "与 error_envelope.details 对齐的可选结构化信息"
+            "description": "与 error_envelope.details 对齐的可选结构化信息。F-ETL-009：多文件聚合时首项可含 ``etl_per_file_errors``（与上游 ``details`` 同构的 list）；每项可有 ``etl_code``、``file_id``、``etl_per_file_index`` 等"
           }
         },
         "additionalProperties": false

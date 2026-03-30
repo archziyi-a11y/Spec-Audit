@@ -1,8 +1,8 @@
 {
   "version": "1.0.0",
-  "updated_at": "2026-03-27T03:40:04.428904+00:00",
+  "updated_at": "2026-03-30T03:47:33.228091+00:00",
   "summary": {
-    "runs": 18,
+    "runs": 26,
     "block_rate": 0.0,
     "false_positive_return_rate": 0.0
   },
@@ -146,6 +146,70 @@
     {
       "timestamp": "2026-03-27T03:40:04.428904+00:00",
       "run_id": "2af6072a-58c0-411f-a57d-eca27b27da50",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-27T07:04:50.994221+00:00",
+      "run_id": "d3fdc1cc-8b46-4b55-9913-5ab6a0d106d2",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-27T09:04:52.803812+00:00",
+      "run_id": "5bb5581f-350c-46b0-8b4d-a94be720cd4a",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-30T02:30:00.451961+00:00",
+      "run_id": "72ee711b-4557-40ed-9c48-2aa3f9e13936",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-30T02:53:50.564867+00:00",
+      "run_id": "018b464c-4a70-4677-8219-07dd9c7188fa",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-30T03:01:35.419384+00:00",
+      "run_id": "a5bebf56-c42d-4bdb-b214-11a87d0d7ca6",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-30T03:20:32.277225+00:00",
+      "run_id": "eac217e7-54fb-49c3-ad19-8349bd14c39e",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-30T03:32:07.660679+00:00",
+      "run_id": "eadb5ffc-3902-48ef-a0eb-392189a6c59a",
+      "gate_decision": "pass",
+      "new_count": 0,
+      "known_count": 0,
+      "suppressed_count": 0
+    },
+    {
+      "timestamp": "2026-03-30T03:47:33.228091+00:00",
+      "run_id": "8a070b76-ccee-41b1-a095-f9ea9744670a",
       "gate_decision": "pass",
       "new_count": 0,
       "known_count": 0,
